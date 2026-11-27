@@ -19,6 +19,7 @@ router = APIRouter(
 
 @router.get(
     path="/",
+    name="get_categories",
     response_model=CategoryListResponseSchema,
     status_code=status.HTTP_200_OK,
 )
@@ -97,6 +98,7 @@ async def get_category(
 
 @router.post(
     path="/",
+    name="post_category",
     response_model=CategoryResponseSchema,
     status_code=status.HTTP_201_CREATED,
 )
@@ -139,6 +141,7 @@ async def create_category(
 
 @router.patch(
     path="/{category_id}",
+    name="patch_category",
     response_model=CategoryResponseSchema,
     status_code=status.HTTP_200_OK,
 )
@@ -187,6 +190,7 @@ async def update_category(
 
 @router.delete(
     path="/{category_id}",
+    name="delete_category",
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def update_category(

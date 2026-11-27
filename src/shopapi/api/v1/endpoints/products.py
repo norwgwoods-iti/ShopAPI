@@ -21,6 +21,7 @@ router = APIRouter(
 
 @router.get(
     path="/{product_id}",
+    name="get_product_item",
     response_model=ProductResponseSchema
 )
 async def get_product(
@@ -43,6 +44,7 @@ async def get_product(
 
 @router.get(
     path="/",
+    name="get_list_products",
     response_model=ProductListResponseSchema
 )
 async def get_products(
@@ -120,6 +122,7 @@ async def get_products(
 
 @router.post(
     path="/",
+    name="post_product",
     response_model=ProductResponseSchema,
     status_code=status.HTTP_201_CREATED,
 )
@@ -157,6 +160,7 @@ async def create_product(
 
 @router.patch(
     path="/{product_id}",
+    name="patch_product_item",
     response_model=ProductResponseSchema,
     status_code=status.HTTP_200_OK,
 )
@@ -213,6 +217,7 @@ async def update_product(
 
 @router.delete(
     path="/{product_id}",
+    name="delete_product",
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def delete_product(
@@ -234,6 +239,7 @@ async def delete_product(
 
 @router.patch(
     path="/{product_id}/status",
+    name="patch_product_item_status",
     status_code=status.HTTP_200_OK,
     response_model=ProductStatusUpdateResponseSchema,
 )

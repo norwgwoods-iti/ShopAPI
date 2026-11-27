@@ -20,6 +20,7 @@ router = APIRouter(
 
 @router.post(
     "/register",
+    name="register",
     response_model=AuthResponseSchema,
     status_code=status.HTTP_201_CREATED,
 )
@@ -56,6 +57,7 @@ async def register_user(
 
 @router.post(
     "/login",
+    name="login",
     response_model=TokenResponseSchema,
     status_code=status.HTTP_200_OK,
 )

@@ -19,6 +19,7 @@ router = APIRouter(
 
 @router.post(
     path="/items",
+    name="post_cart_item",
     response_model=CartListResponseSchema,
 )
 async def add_to_cart(
@@ -104,6 +105,7 @@ async def add_to_cart(
 
 @router.get(
     path="/",
+    name="get_cart",
     response_model=CartListResponseSchema,
 )
 async def get_cart(
@@ -123,6 +125,7 @@ async def get_cart(
 
 @router.patch(
     path="/items/{item_id}",
+    name="patch_cart_item",
     response_model=CartItemResponseSchema,
     status_code=status.HTTP_200_OK,
 )
@@ -183,6 +186,7 @@ async def update_cart_item(
 
 @router.delete(
     path="/items/{item_id}",
+    name="delete_cart_item",
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def delete_cart_item(
