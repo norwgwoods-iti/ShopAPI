@@ -1,28 +1,32 @@
-from calendar import prcal
+import logging
+import pytest
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+import allure
+
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-import pytest
-from httpx import AsyncClient
-
+from shopapi.models import ProductModel
 from tests.schemas import StrictProductListResponse
-from tests.utils import parse_response_schema, parse_error_detail, parse_system_error_detail
+from tests.utils.parsing import assert_system_error_detail, assert_error_detail
+from tests.utils.parsing import parse_response_schema
+from tests.helpers.products import get_list_products_parsed
 
-base_path = "/api/v1/products"
+
+logger = logging.getLogger(__name__)
+
 
 @pytest.mark.get_products
 async def test_get_products_response_contract(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
-    response = await auth_client.get(
-        url=f"{base_path}/",
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=StrictProductListResponse,
-        status_code=200
+    parsed = await get_list_products_parsed(
+        client=auth_client,
+        api_path=api_path,
     )
     assert isinstance(parsed.total, int)
     assert isinstance(parsed.page, int)
@@ -43,15 +47,12 @@ async def test_get_products_response_contract(
 @pytest.mark.get_products
 async def test_get_products_price_keeps_two_decimals(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
-    response = await auth_client.get(
-        url=f"{base_path}/",
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=StrictProductListResponse,
-        status_code=200
+    parsed = await get_list_products_parsed(
+        client=auth_client,
+        api_path=api_path,
     )
     for item in parsed.items:
         assert item.price.as_tuple().exponent == -2
@@ -60,15 +61,12 @@ async def test_get_products_price_keeps_two_decimals(
 @pytest.mark.update_product
 async def test_get_product_datetime_is_aware(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
-    response = await auth_client.get(
-        url=f"{base_path}/",
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=StrictProductListResponse,
-        status_code=200
+    parsed = await get_list_products_parsed(
+        client=auth_client,
+        api_path=api_path,
     )
     for item in parsed.items:
         assert item.created_at.tzinfo is not None
@@ -77,15 +75,12 @@ async def test_get_product_datetime_is_aware(
 @pytest.mark.get_products
 async def test_get_one_product_success(
         auth_client: AsyncClient,
-        product
+        product,
+        api_path
 ):
-    response = await auth_client.get(
-        url=f"{base_path}/",
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=StrictProductListResponse,
-        status_code=200
+    parsed = await get_list_products_parsed(
+        client=auth_client,
+        api_path=api_path,
     )
     assert parsed.total == 1
     assert parsed.page == 1
@@ -105,15 +100,12 @@ async def test_get_one_product_success(
 @pytest.mark.get_products
 async def test_get_products_success(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
-    response = await auth_client.get(
-        url=f"{base_path}/",
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=StrictProductListResponse,
-        status_code=200
+    parsed = await get_list_products_parsed(
+        client=auth_client,
+        api_path=api_path,
     )
     assert parsed.total == len(products)
     assert parsed.page == 1
@@ -135,20 +127,17 @@ async def test_get_products_success(
 @pytest.mark.get_products
 async def test_check_get_hide_product(
         auth_client: AsyncClient,
-        products,
+        products: list[ProductModel],
         product,
-        db_session
+        db_session: AsyncSession,
+        api_path
 ):
     setattr(product, "is_active", False)
     await db_session.commit()
 
-    response = await auth_client.get(
-        url=f"{base_path}/"
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=StrictProductListResponse,
-        status_code=200
+    parsed = await get_list_products_parsed(
+        client=auth_client,
+        api_path=api_path,
     )
     expected_ids = [p.id for p in products]
     actual_ids = [p.id for p in parsed.items]
@@ -159,10 +148,11 @@ async def test_check_get_hide_product(
 @pytest.mark.get_products
 async def test_get_products_filter_empty_page(
         auth_client: AsyncClient,
-        product
+        product,
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "page": 9
         },
@@ -170,7 +160,7 @@ async def test_get_products_filter_empty_page(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     query_page = response.request.url.params.get("page")
 
@@ -183,10 +173,11 @@ async def test_get_products_filter_empty_page(
 @pytest.mark.get_products
 async def test_get_products_filter_page_size(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "page_size": 2,
         }
@@ -194,7 +185,7 @@ async def test_get_products_filter_page_size(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     query_page_size = int(response.request.url.params.get("page_size"))
 
@@ -210,20 +201,21 @@ async def test_get_products_filter_page_size(
 @pytest.mark.get_products
 async def test_get_products_filter_page_have_product(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     query_params = {
         "page": 2,
         "page_size": 2,
     }
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params=query_params
     )
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     query_params = response.request.url.params
     query_page = int(query_params.get("page"))
@@ -240,45 +232,135 @@ async def test_get_products_filter_page_have_product(
 
 
 @pytest.mark.get_products
+@pytest.mark.parametrize(
+        "category_index", [
+        pytest.param(0, id="category-1"),
+        pytest.param(1, id="category-2"),
+        pytest.param(2, id="category-3"),
+        pytest.param(3, id="category-4"),
+        pytest.param(4, id="category-5"),
+    ]
+)
+@allure.epic("ShopAPI")
+@allure.feature("Products")
+@allure.story("Фильтрация списка продуктов")
+@allure.severity(allure.severity_level.NORMAL)
 async def test_get_products_filter_category_id(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path,
+        category_index: int
 ):
-    expend_category_id = products[1].category_id
+    category_ids = sorted({p.category_id for p in products})
+    category_id = category_ids[category_index]
 
-    response = await auth_client.get(
-        url=f"{base_path}/",
-        params={
-            "category_id": expend_category_id,
-        }
+    allure.dynamic.title(
+        f"Фильтрация продуктов по category_id={category_id}"
     )
-    parsed = parse_response_schema(
-        response=response,
-        schema=StrictProductListResponse,
-        status_code=200
-       )
-    query_category_id = int(response.request.url.params.get("category_id"))
+    allure.dynamic.parameter("category_id", category_id)
 
-    expected_ids = [p.id for p in products if p.category_id == query_category_id]
-    actual_ids = [item.id for item in parsed.items]
-    assert set(actual_ids) == set(expected_ids)
+    with allure.step("Подготовить ожидаемые данные"):
 
-    assert parsed.total == len(expected_ids)
-    assert parsed.page == 1
-    assert parsed.page_size == 20
-    if parsed.total >= parsed.page_size:
-        assert len(parsed.items) == parsed.page_size
-    else:
-        assert len(parsed.items) == len(expected_ids)
+        expected_ids = {
+            p.id for p in products
+            if p.category_id == category_id
+        }
+
+        logger.info(
+            "Категория ID=%s. Ожидаемые ID продуктов: %s",
+            category_id,
+            sorted(expected_ids),
+        )
+        logger.info(
+            "Ожидаемое количество продуктов: %s",
+            len(expected_ids),
+        )
+    with allure.step("Отправить GET-запрос с фильтром category_id"):
+
+        response = await auth_client.get(
+            url=api_path(f"get_list_products"),
+            params={
+                "category_id": category_id,
+            }
+        )
+
+        logger.info(
+            "GET %s | status_code=%s",
+            response.request.url,
+            response.status_code,
+        )
+
+        allure.attach(
+            response.text,
+            name="Response body",
+            attachment_type=allure.attachment_type.TEXT,
+        )
+
+    with allure.step("Проверить схему и статус ответа"):
+
+        parsed = parse_response_schema(
+            response=response,
+            schema=StrictProductListResponse,
+            expected_status_code=200
+        )
+
+        logger.info("Схема ответа успешно проверена")
+
+    with allure.step("Проверить состав полученных продуктов"):
+
+        actual_ids = {p.id for p in parsed.items}
+
+        logger.info(
+            "Фактические ID продуктов: %s",
+            sorted(actual_ids),
+        )
+
+        allure.attach(
+            f"Expected IDs: {sorted(expected_ids)}\n"
+            f"Actual IDs: {sorted(actual_ids)}",
+            name="Сравнение ID продуктов",
+            attachment_type=allure.attachment_type.TEXT,
+        )
+
+        assert actual_ids == expected_ids, (
+            f"Неверный состав продуктов для category_id={category_id}. "
+            f"Ожидалось: {sorted(expected_ids)}, "
+            f"получено: {sorted(actual_ids)}",
+        )
+
+    with allure.step("Проверить общее количество продуктов"):
+
+        assert parsed.total == len(expected_ids)
+
+        logger.info(
+            "Общее количество продуктов совпадает: %s",
+            parsed.total,
+        )
+
+    with allure.step("Проверить параметры пагинации"):
+
+        assert parsed.page == 1
+        assert parsed.page_size == 20
+        assert len(parsed.items) == min(
+            parsed.total,
+            parsed.page_size
+        )
+
+        logger.info(
+            "Пагинация успешно проверена: page=%s, page_size=%s",
+            parsed.page,
+            parsed.page_size,
+        )
 
 
 @pytest.mark.get_products
 async def test_get_products_filter_min_price(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path,
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "min_price": 2000.00,
         }
@@ -286,7 +368,7 @@ async def test_get_products_filter_min_price(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     query_min_price = Decimal(response.request.url.params.get("min_price"))
 
@@ -306,10 +388,11 @@ async def test_get_products_filter_min_price(
 @pytest.mark.get_products
 async def test_get_products_filter_max_price(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "max_price": 1200.00,
         }
@@ -317,7 +400,7 @@ async def test_get_products_filter_max_price(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     query_max_price = Decimal(response.request.url.params.get("max_price"))
 
@@ -337,20 +420,21 @@ async def test_get_products_filter_max_price(
 @pytest.mark.get_products
 async def test_get_products_filter_min_max_price(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     query_params = {
         "min_price": 1500.00,
         "max_price": 2000.00,
     }
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params=query_params
     )
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     query_params = response.request.url.params
     query_min_price = Decimal(query_params.get("min_price"))
@@ -385,19 +469,20 @@ async def test_get_products_filter_min_max_price(
 async def test_get_products_sorting(
         auth_client: AsyncClient,
         products
-        , sort_by, order):
+        , sort_by, order,
+api_path):
     query_params = {
         "sort_by": sort_by,
         "order": order,
     }
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params=query_params
     )
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     assert parsed.total == len(products)
     assert parsed.page == 1
@@ -456,17 +541,18 @@ async def test_get_products_sorting(
 )
 async def test_get_product_filter_field_category_page_psize_types(
         auth_client: AsyncClient,
-        products,
+        products: list[ProductModel],
         query_name:Any,
-        query_value:Any
+        query_value:Any,
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             query_name: query_value
         }
     )
-    parse_system_error_detail(
+    assert_system_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid integer, unable to parse string as an integer",
@@ -491,17 +577,18 @@ async def test_get_product_filter_field_category_page_psize_types(
 )
 async def test_get_products_filter_category_page_psize_under_min_value(
         auth_client: AsyncClient,
-        products,
+        products: list[ProductModel],
         query_name:str,
-        query_value:int
+        query_value:int,
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             query_name: query_value
         }
     )
-    parse_system_error_detail(
+    assert_system_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be greater than or equal to 1",
@@ -513,10 +600,11 @@ async def test_get_products_filter_category_page_psize_under_min_value(
 @pytest.mark.negative
 async def test_get_products_filter_incorrect_category_id(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "category_id": 9999999
         }
@@ -524,7 +612,7 @@ async def test_get_products_filter_incorrect_category_id(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     for item in parsed.items:
         assert item is None
@@ -534,10 +622,11 @@ async def test_get_products_filter_incorrect_category_id(
 @pytest.mark.get_products
 async def test_get_product_filter_page_size_max(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "page_size": 100
         }
@@ -545,7 +634,7 @@ async def test_get_product_filter_page_size_max(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     query_page_size = int(response.request.url.params.get("page_size"))
 
@@ -560,9 +649,10 @@ async def test_get_product_filter_page_size_max(
 
 @pytest.mark.get_products
 @pytest.mark.negative
-async def test_get_product_filter_page_size_exceeds_max(auth_client):
+async def test_get_product_filter_page_size_exceeds_max(auth_client,
+                                                        api_path):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "page_size": 101
         }
@@ -596,17 +686,18 @@ async def test_get_product_filter_page_size_exceeds_max(auth_client):
 )
 async def test_get_product_filter_field_min_max_price_types(
         auth_client: AsyncClient,
-        products,
+        products: list[ProductModel],
         query_name:Any,
-        query_value:Any
+        query_value:Any,
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             query_name: query_value
         }
     )
-    parse_system_error_detail(
+    assert_system_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid decimal"
@@ -625,17 +716,18 @@ async def test_get_product_filter_field_min_max_price_types(
 )
 async def test_get_products_filter_price_under_min_value(
         auth_client: AsyncClient,
-        products,
+        products: list[ProductModel],
         query_name:str,
-        query_value:int
+        query_value:int,
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             query_name: query_value
         }
     )
-    parse_system_error_detail(
+    assert_system_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be greater than or equal to 0",
@@ -643,16 +735,17 @@ async def test_get_products_filter_price_under_min_value(
 
 @pytest.mark.get_products
 @pytest.mark.negative
-async def test_get_product_filter_min_more_max_price(auth_client):
+async def test_get_product_filter_min_more_max_price(auth_client,
+                                                     api_path):
     query_params={
         "min_price": 3000.00,
         "max_price": 2000.00
     }
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params=query_params
     )
-    parse_error_detail(
+    assert_error_detail(
         response=response,
         expected_status_code=422,
         message_error="The minimum price must be less than the maximum price"
@@ -662,20 +755,21 @@ async def test_get_product_filter_min_more_max_price(auth_client):
 @pytest.mark.get_products
 async def test_get_product_filter_min_equal_max_price(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     query_params={
         "min_price": 2000.00,
         "max_price": 2000.00
     }
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params=query_params
     )
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     expected_ids = [
         p.id for p in products
@@ -690,10 +784,11 @@ async def test_get_product_filter_min_equal_max_price(
 @pytest.mark.get_products
 async def test_get_product_filter_min_price_min_value(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "min_price": 0.00
         }
@@ -701,7 +796,7 @@ async def test_get_product_filter_min_price_min_value(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     query_min_price = Decimal(response.request.url.params.get("min_price"))
 
@@ -722,10 +817,11 @@ async def test_get_product_filter_min_price_min_value(
 @pytest.mark.get_products
 async def test_get_product_max_price_min_value(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "max_price": 0.00
         }
@@ -733,7 +829,7 @@ async def test_get_product_max_price_min_value(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     query_max_price = Decimal(response.request.url.params.get("max_price"))
 
@@ -754,12 +850,13 @@ async def test_get_product_max_price_min_value(
 @pytest.mark.get_products
 async def test_get_products_filter_search(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     name_product = products[1].name
     search_name = name_product.lower().lstrip('test ') # "product 2"
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "search": search_name,
         }
@@ -767,7 +864,7 @@ async def test_get_products_filter_search(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     expected_ids = [
         p.id for p in products
@@ -788,12 +885,13 @@ async def test_get_products_filter_search(
 @pytest.mark.get_products
 async def test_get_products_filter_search_uppercase(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     name_product = products[1].name
     search_name = name_product.lower().lstrip('test ')  # "product 2"
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "search": search_name.upper(), # "PRODUCT 2"
         }
@@ -801,7 +899,7 @@ async def test_get_products_filter_search_uppercase(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     query_search = str(response.request.url.params.get('search').lower().strip())
     expected_ids = [
@@ -815,12 +913,13 @@ async def test_get_products_filter_search_uppercase(
 @pytest.mark.get_products
 async def test_get_products_filter_search_space_around(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     name_product = products[1].name
     search_name = name_product.lower().lstrip('test ')  # "product 2"
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "search": f" {search_name} ", # " product 2 "
         }
@@ -828,7 +927,7 @@ async def test_get_products_filter_search_space_around(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     query_search = str(response.request.url.params.get('search').lower().strip())
     expected_ids = [
@@ -849,16 +948,17 @@ async def test_get_products_filter_search_space_around(
 )
 async def test_get_product_filter_search_invalid_types(
         auth_client: AsyncClient,
-        products,
-        search: Any
+        products: list[ProductModel],
+        search: Any,
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "search": search
         }
     )
-    parse_system_error_detail(
+    assert_system_error_detail(
         response=response,
         expected_status_code=422,
         message_error="String should have at least 1 character",
@@ -869,10 +969,11 @@ async def test_get_product_filter_search_invalid_types(
 @pytest.mark.negative
 async def test_get_product_filter_search_min_value(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "search": "g",
         }
@@ -880,7 +981,7 @@ async def test_get_product_filter_search_min_value(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     query_search = str(response.request.url.params.get("search"))
 
@@ -900,10 +1001,11 @@ async def test_get_product_filter_search_min_value(
 @pytest.mark.get_products
 async def test_get_product_filter_search_max_value(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "search": "s"*100,
         }
@@ -911,7 +1013,7 @@ async def test_get_product_filter_search_max_value(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     query_search = str(response.request.url.params.get("search"))
 
@@ -932,10 +1034,11 @@ async def test_get_product_filter_search_max_value(
 @pytest.mark.negative
 async def test_get_product_filter_search_exceeds_max_value(
         auth_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "search": "s"*101,
         }
@@ -962,16 +1065,17 @@ async def test_get_product_filter_search_exceeds_max_value(
 )
 async def test_get_product_filter_sort_by_invalid_types(
         auth_client: AsyncClient,
-        products,
+        products: list[ProductModel],
         sort_by: Any,
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "sort_by": sort_by
         }
     )
-    parse_system_error_detail(
+    assert_system_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be 'price', 'name' or 'created_at'",
@@ -986,11 +1090,12 @@ async def test_get_product_filter_sort_by_invalid_types(
 )
 async def test_get_product_filter_sort_by_same_price(
         auth_client: AsyncClient,
-        products,
+        products: list[ProductModel],
         order,
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "sort_by": "price",
             "order": order,
@@ -999,7 +1104,7 @@ async def test_get_product_filter_sort_by_same_price(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     expected_ids = [
         p.id
@@ -1021,11 +1126,12 @@ async def test_get_product_filter_sort_by_same_price(
 )
 async def test_get_product_filter_sort_by_same_name(
         auth_client: AsyncClient,
-        products,
+        products: list[ProductModel],
         order,
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "sort_by": "name",
             "order": order,
@@ -1034,7 +1140,7 @@ async def test_get_product_filter_sort_by_same_name(
     parsed = parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
     expected_ids = [
         p.id
@@ -1067,16 +1173,17 @@ async def test_get_product_filter_sort_by_same_name(
 )
 async def test_get_product_filter_order_invalid_types(
         auth_client: AsyncClient,
-        products,
+        products: list[ProductModel],
         order: Any,
+        api_path
 ):
     response = await auth_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         params={
             "order": order
         }
     )
-    parse_system_error_detail(
+    assert_system_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be 'desc' or 'asc'",
@@ -1088,12 +1195,13 @@ async def test_get_product_filter_order_invalid_types(
 @pytest.mark.negative
 async def test_get_product_unauthorized(
         client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     response = await client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
     )
-    parse_error_detail(
+    assert_error_detail(
         response=response,
         expected_status_code=401,
         message_error="Not authenticated"
@@ -1104,15 +1212,16 @@ async def test_get_product_unauthorized(
 @pytest.mark.negative
 async def test_get_product_invalid_token(
         client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     response = await client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
         headers={
             "Authorization": "invalid-token",
         }
     )
-    parse_error_detail(
+    assert_error_detail(
         response=response,
         expected_status_code=401,
         message_error="Not authenticated"
@@ -1122,13 +1231,14 @@ async def test_get_product_invalid_token(
 @pytest.mark.get_products
 async def test_get_product_admin_token(
         admin_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        api_path
 ):
     response = await admin_client.get(
-        url=f"{base_path}/",
+        url=api_path("get_list_products"),
     )
     parse_response_schema(
         response=response,
         schema=StrictProductListResponse,
-        status_code=200
+        expected_status_code=200
     )
