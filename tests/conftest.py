@@ -1,23 +1,28 @@
-from decimal import Decimal
+import asyncio
+import sys
+from collections.abc import Callable, Mapping
+from uuid import uuid4
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from pydantic import BaseModel
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from decimal import Decimal
 
 from shopapi.core.config import settings
 from shopapi.core.security import hash_password
 from shopapi.db.base import Base
 from shopapi.db.session import get_session
-from shopapi.main import app
+from shopapi.main import app as fastapi_app
 from shopapi.models import CategoryModel, ProductModel, UserModel, CartModel
-
-import asyncio
-import sys
-from collections.abc import Callable, Mapping
-import pytest
-
 from shopapi.models.enums import UserRole
+from tests.utils.payloads import make_cart_payload, make_product_payload, make_update_product_payload
+from tests.helpers.categories import create_category
+from tests.helpers.products import create_product, create_products
+
+
 
 """ SelectorEventLoop для Windows """
 def pytest_asyncio_loop_factories(
@@ -36,114 +41,32 @@ TestSession = async_sessionmaker(
 )
 
 
+@pytest_asyncio.fixture(scope="session")
+def app():
+    return fastapi_app
+
+
 @pytest_asyncio.fixture
-async def app_override(db_session):
+async def app_override(
+        app,
+        db_session
+):
     async def override():
         yield db_session
     app.dependency_overrides[get_session] = override
     try:
         yield app
     finally:
-        app.dependency_overrides.clear()
+        app.dependency_overrides.pop(get_session, None)
 
 
 @pytest_asyncio.fixture
 async def client(app_override):
-    try:
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test",
-        ) as test_client:
-            yield test_client
-    finally:
-        app.dependency_overrides.clear()
-
-
-""" Create user and GET token """
-@pytest_asyncio.fixture()
-async def auth_client(
-        db_session,
-        app_override
-):
-    try:
-        async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test",
-        ) as user_connection:
-            user_info={
-                "email": "test@example.ru",
-                "password": "!TestPassword123",
-                "role": UserRole.USER
-            }
-            user = UserModel(
-                email=user_info["email"],
-                password_hash=hash_password(user_info["password"]),
-                role=user_info["role"]
-            )
-
-            db_session.add(user)
-            await db_session.commit()
-
-            response_log = await user_connection.post(
-                url="/api/v1/auth/login",
-                data={
-                    "username": user_info["email"],
-                    "password": user_info["password"],
-                }
-            )
-            assert response_log.status_code == 200
-
-            auth_token = response_log.json()["access_token"]
-
-            user_connection.headers["Authorization"] = f"Bearer {auth_token}"
-
-            yield user_connection
-
-    finally:
-           app.dependency_overrides.clear()
-
-
-""" Create admin and GET token """
-@pytest_asyncio.fixture()
-async def admin_client(
-        db_session,
-        app_override
-):
-    try:
-        async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test",
-        ) as admin_connection:
-            admin_info={
-                "email": "admin@example.ru",
-                "password": "!AdminPassword123",
-                "role": UserRole.ADMIN
-            }
-            admin = UserModel(
-                email=admin_info["email"],
-                password_hash=hash_password(admin_info["password"]),
-                role=admin_info["role"],
-            )
-            db_session.add(admin)
-            await db_session.commit()
-
-            response_log = await admin_connection.post(
-                url="/api/v1/auth/login",
-                data={
-                    "username": admin_info["email"],
-                    "password": admin_info["password"],
-                }
-            )
-            assert response_log.status_code == 200
-
-            auth_token = response_log.json()["access_token"]
-
-            admin_connection.headers["Authorization"] = f"Bearer {auth_token}"
-
-            yield admin_connection
-
-    finally:
-        app.dependency_overrides.clear()
+    async with AsyncClient(
+        transport=ASGITransport(app=app_override),
+        base_url="http://test",
+    ) as test_client:
+        yield test_client
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
@@ -183,16 +106,127 @@ async def db_session(prepare_database):
         await connection.close()
 
 
-@pytest_asyncio.fixture()
-async def category(db_session):
-    category = CategoryModel(
-        name="Test category",
-        slug="test-category",
-    )
-    db_session.add(category)
-    await db_session.commit()
 
-    return category
+
+@pytest.fixture
+def api_path(app):
+    def _path(
+            route_name:str,
+            **params
+    ):
+        return app.url_path_for(route_name, **params)
+    return _path
+
+
+
+
+""" Create user and GET token """
+@pytest.fixture
+def user_credentials():
+    return {
+        "email": f"test-{uuid4().hex[:8]}@example.ru",
+        "password": "!TestPassword123",
+    }
+
+
+@pytest.fixture
+def admin_credentials():
+    return {
+        "email": f"test-admin-{uuid4().hex[:8]}@example.ru",
+        "password": "!AdminPassword123",
+    }
+
+
+@pytest_asyncio.fixture
+async def user(
+        db_session: AsyncSession,
+        user_credentials: dict[str, str]
+):
+    user = UserModel(
+        email=user_credentials["email"],
+        password_hash=hash_password(user_credentials["password"]),
+        role=UserRole.USER
+    )
+    db_session.add(user)
+    await db_session.commit()
+    return user
+
+
+@pytest_asyncio.fixture
+async def admin(
+        db_session: AsyncSession,
+        admin_credentials: dict[str, str]
+):
+    admin = UserModel(
+        email=admin_credentials["email"],
+        password_hash=hash_password(admin_credentials["password"]),
+        role=UserRole.ADMIN
+    )
+    db_session.add(admin)
+    await db_session.commit()
+    return admin
+
+
+""" Create user and GET token """
+@pytest_asyncio.fixture
+async def auth_client(
+        db_session,
+        app_override,
+        user: BaseModel,
+        user_credentials: dict[str, str],
+        api_path
+):
+    async with AsyncClient(
+            transport=ASGITransport(app=app_override),
+            base_url="http://test",
+    ) as client:
+        response = await client.post(
+            url=api_path("login"),
+            data={
+                "username": user_credentials["email"],
+                "password": user_credentials["password"],
+            }
+        )
+        assert response.status_code == 200, response.text
+
+        auth_token = response.json()["access_token"]
+        client.headers["Authorization"] = f"Bearer {auth_token}"
+
+        yield client
+
+
+""" Create admin and GET token """
+@pytest_asyncio.fixture()
+async def admin_client(
+        db_session,
+        app_override,
+        admin: BaseModel,
+        admin_credentials: dict[str, str],
+        api_path,
+):
+    async with AsyncClient(
+            transport=ASGITransport(app=app_override),
+            base_url="http://test",
+    ) as client:
+        response = await client.post(
+            url=api_path("login"),
+            data={
+                "username": admin_credentials["email"],
+                "password": admin_credentials["password"],
+            }
+        )
+        assert response.status_code == 200, response.text
+
+        auth_token = response.json()["access_token"]
+        client.headers["Authorization"] = f"Bearer {auth_token}"
+
+        yield client
+
+
+
+@pytest_asyncio.fixture()
+async def category(db_session: AsyncSession):
+    return await create_category(db_session)
 
 
 @pytest_asyncio.fixture()
@@ -200,92 +234,64 @@ async def product(
         db_session,
         category
 ):
-    product = ProductModel(
-        category_id=category.id,
-        name="Test product",
-        description="Product for testing",
-        price=Decimal("100.00"),
-        stock=10,
-        is_active=True,
+    return await create_product(
+        db_session,
+        category=category
     )
-    db_session.add(product)
-    await db_session.commit()
-    await db_session.refresh(product)
-
-    return product
 
 
 @pytest_asyncio.fixture()
-async def products(db_session):
-    categories = [
-        CategoryModel(
-            name=f"Test category {i}",
-            slug=f"test-category-{i}",
-        ) for i in range(1,6)
-    ]
-    db_session.add_all(categories)
-    await db_session.flush()
+async def products(db_session: AsyncSession):
+    return await create_products(db_session)
 
-    specs = [
-        (categories[0], 'Test product 1', '1000.00'), # id = 1 | category_id = 1
-        (categories[1], 'Test product 2', '2000.00'), # id = 2 | category_id = 2
-        (categories[1], 'Test product 3', '3000.00'), # id = 3 | category_id = 2
-        (categories[2], 'Test product 4', '1100.00'), # id = 4 | category_id = 3
-        (categories[3], 'Test product 5', '6700.23'), # id = 5 | category_id = 4
-        (categories[4], 'Test product 6', '6700.23'), # id = 6 | category_id = 5
-        (categories[4], 'Test product 2', '4500.09'), # id = 7 | category_id = 5
-    ]
-    products = [
-        ProductModel(
-            category_id=category.id,
-            name=name,
-            description="Product for testing",
-            price=Decimal(price),
-            stock=10,
-            is_active=True,
-        ) for category, name, price in specs
-    ]
-    db_session.add_all(products)
-    await db_session.commit()
 
-    return products
+""" Payloads fixture """
+@pytest.fixture
+def update_product_payload(category: CategoryModel):
+    return make_update_product_payload(
+        category_id=category.id
+    )
+
+
+@pytest.fixture
+def post_cart_payload(product: ProductModel):
+    return make_cart_payload(
+        product_id=product.id
+    )
+
+
+@pytest.fixture
+async def post_product_payload(category: CategoryModel):
+    return make_product_payload(
+        category_id=category.id
+    )
 
 
 @pytest_asyncio.fixture()
-async def post_product_payload(category):
-    return {
-        "name": "Футболка",
-        "description": "Шляпа",
-        "category_id": category.id,
-        "price": "1000.00",
-        "stock": 100,
-    }
-
-
-@pytest_asyncio.fixture()
-async def post_cart_one_product(
+async def cart_with_one_product(
         auth_client: AsyncClient,
         product,
         db_session,
         post_cart_payload
-) -> None:
+):
     user = (
         await db_session.execute(
             select(UserModel)
         )
     ).scalar_one_or_none()
-
+    assert user is not None, "User not found"
     new_cart = CartModel(
         user_id=user.id,
         product_id=product.id,
         quantity=post_cart_payload["quantity"],
     )
     db_session.add(new_cart)
-    await db_session.commit()
+    await db_session.flush()
+    return new_cart
 
 
 @pytest_asyncio.fixture()
-async def post_cart_many_products(
+async def cart_with_many_products(
         auth_client: AsyncClient,
         products,
         post_cart_payload,
@@ -296,6 +302,7 @@ async def post_cart_many_products(
             select(UserModel)
         )
     ).scalar_one_or_none()
+    assert user is not None, "User not found"
     cart = [
         CartModel(
             user_id=user.id,
@@ -304,12 +311,6 @@ async def post_cart_many_products(
         ) for product in products
     ]
     db_session.add_all(cart)
-    await db_session.commit()
+    await db_session.flush()
+    return cart
 
-
-@pytest_asyncio.fixture()
-async def post_cart_payload(product):
-    return {
-        "product_id": product.id,
-        "quantity": 5,
-    }
