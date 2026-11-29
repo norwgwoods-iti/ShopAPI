@@ -1,9 +1,8 @@
-from typing import Literal
-
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Query, HTTPException, status
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
-from starlette import status
+
+from typing import Literal
 
 from shopapi.core.dependencies import CurrentUserDep, CurrentAdminDep
 from shopapi.core.dependencies import SessionDep

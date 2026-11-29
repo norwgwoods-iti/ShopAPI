@@ -1,7 +1,6 @@
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from starlette import status
 
 from shopapi.core.dependencies import CurrentUserDep
 from shopapi.core.dependencies import SessionDep

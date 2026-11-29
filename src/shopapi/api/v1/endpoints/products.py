@@ -1,11 +1,9 @@
-from typing import Literal, Annotated
-from decimal import Decimal
-
-from fastapi import HTTPException, APIRouter, Query
-from pydantic import Field
-from starlette import status
+from fastapi import HTTPException, APIRouter, Query, status
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
+
+from typing import Literal
+from decimal import Decimal
 
 from shopapi.core.dependencies import CurrentUserDep, CurrentAdminDep
 from shopapi.core.dependencies import SessionDep
@@ -44,7 +42,7 @@ async def get_product(
 
 @router.get(
     path="/",
-    name="get_list_products",
+    name="get_products_list",
     response_model=ProductListResponseSchema
 )
 async def get_products(

@@ -1,10 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from starlette import status
 
 from shopapi.core.dependencies import CurrentUserDep
 from shopapi.core.security import hash_password, verify_password, create_access_token
@@ -19,7 +18,7 @@ router = APIRouter(
 )
 
 @router.post(
-    "/register",
+    path="/register",
     name="register",
     response_model=AuthResponseSchema,
     status_code=status.HTTP_201_CREATED,
@@ -28,15 +27,13 @@ async def register_user(
         session: SessionDep,
         user: AuthRequestSchema,
 ):
-
-    hashed_pwd = hash_password(user.password)
+    hashed_pwd = hash_password(user.password.get_secret_value())
 
     new_user = UserModel(
         email=user.email,
         password_hash=hashed_pwd,
         role=UserRole.USER,
     )
-
     session.add(new_user)
 
     try:
@@ -50,13 +47,11 @@ async def register_user(
                 "message": "Email already registered"
             }
         )
-
     return new_user
 
 
-
 @router.post(
-    "/login",
+    path="/login",
     name="login",
     response_model=TokenResponseSchema,
     status_code=status.HTTP_200_OK,
@@ -77,7 +72,6 @@ async def auth_login(
                 "message": "Incorrect username or password",
             }
         )
-
     access_token = create_access_token(data={"sub" : user.email})
 
     return {
@@ -87,7 +81,8 @@ async def auth_login(
 
 
 @router.get(
-    "/me",
+    path="/me",
+    name="me",
     response_model=AuthResponseSchema
 )
 async def auth_me(

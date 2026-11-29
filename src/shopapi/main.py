@@ -27,7 +27,10 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-app.include_router(main_router, prefix="/api/v1")
+app.include_router(
+    main_router,
+    prefix="/api/v1"
+)
 
 @app.get("/health")
 async def health_check():
