@@ -1,40 +1,61 @@
-import re
+from typing import Annotated, Any
 
-from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
-from starlette import status
+from pydantic import BaseModel, ConfigDict, EmailStr, SecretStr, BeforeValidator, \
+    AfterValidator, Field
+from pydantic_core import PydanticCustomError
 
+
+SPECIAL_CHARS = frozenset("!@#$%^&*()_+={[]};:<>|./?,-")
+
+def check_not_empty_password(value: Any) -> Any:
+    raw = value.get_secret_value() if isinstance(value, SecretStr) else value
+    if isinstance(raw, str) and not raw.strip():
+        raise PydanticCustomError(
+            "password_empty",
+            "Password cannot be empty",
+        )
+    return value
+
+
+def check_complexity_password(value: SecretStr) -> SecretStr:
+    raw = value.get_secret_value()
+
+    if raw != raw.strip():
+        raise PydanticCustomError(
+            "password_whitespace",
+            "Password must not start or end with whitespace",
+        )
+    if not any(ch.isupper() for ch in raw):
+        raise PydanticCustomError(
+            "password_not_upper",
+            "Password must contain at least one uppercase letter"
+        )
+    if not any(ch.isdigit() for ch in raw):
+        raise PydanticCustomError(
+            "password_not_digit",
+            "Password must contain at least one digit"
+        )
+    if not any(ch in SPECIAL_CHARS for ch in raw):
+        raise PydanticCustomError(
+            "password_not_special_char",
+            "Password must contain at least one special character"
+        )
+    return value
+
+
+Password = Annotated[
+    SecretStr,
+    BeforeValidator(check_not_empty_password),
+    Field(
+        min_length=8,
+        max_length=128,
+    ),
+    AfterValidator(check_complexity_password),
+]
 
 class AuthRequestSchema(BaseModel):
     email: EmailStr
-    password: str
-
-    @field_validator("password")
-    @classmethod
-    def validate_password(cls, value):
-
-        errors = []
-
-        if not 8 <= len(value) <= 32:
-            errors.append('Пароль должен содержать от 8 до 32 символоы')
-        if not re.search(r"[A-ZА-Я]", value):
-            errors.append('Пароль должен содержать хотя бы одну заглавную букву')
-        if not re.search(r"\d", value):
-            errors.append('Пароль должен содержать хотя бы одну цифру')
-        if not re.search(r"[!@#$%^&*()_+=\[{\]};:<>|./?,-]", value):
-            errors.append('Пароль должен содержать хотя бы один спецсимвол (!@#$%^&*()_+=:<>|./?,-)')
-
-        if errors:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail={
-                    'message': 'Пароль не прошел валидацию',
-                    'errors': errors
-                }
-            )
-        else:
-            return value
-
+    password: Password
 
 class AuthResponseSchema(BaseModel):
     id: int
