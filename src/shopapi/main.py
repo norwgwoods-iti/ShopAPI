@@ -1,12 +1,12 @@
 import contextlib
-
-from shopapi.api.v1.router import main_router
-from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
-
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from shopapi.api.v1.router import main_router
 from shopapi.db.base import Base
 from shopapi.db.session import engine
 
@@ -59,7 +59,32 @@ async def http_exception_handler(
         },
     )
 
-#
+
+SENSITIVE_FIELDS = {"password", "old_password", "new_password", "password_confirm"}
+# Перехват input поля для password
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+        request: Request,
+        exc: RequestValidationError
+):
+    errors = []
+    for err in exc.errors():
+        clean_err = err.copy()
+        if any(str(part) in SENSITIVE_FIELDS for part in clean_err.get("loc", ())):
+            clean_err["input"] = "*********"
+        clean_err.pop("url", None)
+        errors.append(clean_err)
+
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={
+            "error": True,
+            "status_code": status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "detail": jsonable_encoder(errors),
+        },
+    )
+
+
 # @app.post("/create_table")
 # async def create_table():
 #     try:
