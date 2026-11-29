@@ -13,3 +13,7 @@ wheels/
 .DS_Store
 .env
 test.schema.txt
+
+logs/*
+!logs/.gitkeep
+tests/allure_results/*
