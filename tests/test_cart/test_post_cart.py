@@ -5,36 +5,22 @@ import pytest
 from httpx import AsyncClient
 
 from shopapi.schemas.cart import CartListResponseSchema
-from tests.utils import parse_response_schema, parse_system_error_detail, parse_error_detail
-
-base_path = "/api/v1/cart"
-
-
-async def _parsed_add_product_to_cart(
-        client: AsyncClient,
-        payload: dict[str, Any]
-):
-    response = await client.post(
-        url=f"{base_path}/items",
-        json=payload,
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=CartListResponseSchema,
-        status_code=201,
-    )
-    return parsed
+from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail
+from tests.utils.parsing import parse_response_schema
+from tests.helpers.cart import add_product_to_cart_parsed
 
 
 @pytest.mark.post_cart
 async def test_post_cart_response_types_contract(
         auth_client: AsyncClient,
         product,
-        post_cart_payload: dict[str, Any]
+        post_cart_payload: dict[str, Any],
+        api_path
 ):
-    parsed = await _parsed_add_product_to_cart(
+    parsed = await add_product_to_cart_parsed(
         client=auth_client,
-        payload=post_cart_payload
+        payload=post_cart_payload,
+        api_path=api_path
     )
     assert isinstance(parsed.total_amount, Decimal)
     for item in parsed.items:
@@ -50,11 +36,13 @@ async def test_post_cart_response_types_contract(
 async def test_post_cart_field_keeps_two_decimals(
         auth_client: AsyncClient,
         product,
-        post_cart_payload: dict[str, Any]
+        post_cart_payload: dict[str, Any],
+        api_path
 ):
-    parsed = await _parsed_add_product_to_cart(
+    parsed = await add_product_to_cart_parsed(
         client=auth_client,
-        payload=post_cart_payload
+        payload=post_cart_payload,
+        api_path=api_path
     )
     assert parsed.total_amount.as_tuple().exponent == -2
     for item in parsed.items:
@@ -66,11 +54,13 @@ async def test_post_cart_field_keeps_two_decimals(
 async def test_post_cart_success_payload(
         auth_client: AsyncClient,
         product,
-        post_cart_payload: dict[str, Any]
+        post_cart_payload: dict[str, Any],
+        api_path
 ):
-    parsed = await _parsed_add_product_to_cart(
+    parsed = await add_product_to_cart_parsed(
         client=auth_client,
-        payload=post_cart_payload
+        payload=post_cart_payload,
+        api_path=api_path
     )
     for item in parsed.items:
         assert item.product_id == product.id
@@ -82,32 +72,26 @@ async def test_post_cart_success_payload(
 async def test_post_cart_add_product_again(
         auth_client: AsyncClient,
         product,
-        post_cart_payload: dict[str, Any]
+        post_cart_payload: dict[str, Any],
+        api_path
 ):
     payload = {
         **post_cart_payload,
         "quantity": 3,
     }
-    response_first = await auth_client.post(
-        url=f"{base_path}/items",
-        json=payload
-    )
-    parsed_first = parse_response_schema(
-        response=response_first,
-        schema=CartListResponseSchema,
-        status_code=201,
+    parsed_first = await add_product_to_cart_parsed(
+        client=auth_client,
+        payload=payload,
+        api_path=api_path
     )
     (item_first,) = parsed_first.items
     assert item_first.quantity == payload["quantity"]
 
-    response_second = await auth_client.post(
-        url=f"{base_path}/items",
-        json=payload
-    )
-    parsed_second = parse_response_schema(
-        response=response_second,
-        schema=CartListResponseSchema,
-        status_code=200,
+    parsed_second = await add_product_to_cart_parsed(
+        client=auth_client,
+        payload=payload,
+        api_path=api_path,
+        status_code=200
     )
     (item_second,) = parsed_second.items
 
@@ -119,7 +103,8 @@ async def test_post_cart_add_product_again(
 async def test_post_cart_incorrect_id(
         admin_client: AsyncClient,
         product,
-        post_cart_payload: dict[str, Any]
+        post_cart_payload: dict[str, Any],
+        api_path
 ):
     product_id = 999999
     payload={
@@ -127,10 +112,10 @@ async def test_post_cart_incorrect_id(
         "product_id": product_id,
     }
     response = await admin_client.post(
-        url=f"{base_path}/items",
+        url=api_path("post_cart_item"),
         json=payload
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=404,
         message_error=f"Product with id='{product_id}' not found",
@@ -140,19 +125,20 @@ async def test_post_cart_incorrect_id(
 @pytest.mark.post_cart
 @pytest.mark.negative
 async def test_post_cart_quantity_exceeds_stock_product(
-        auth_client: AsyncClient,
+        admin_client: AsyncClient,
         post_cart_payload: dict[str, Any],
-        product
+        product,
+        api_path
 ):
     payload = {
         **post_cart_payload,
         "quantity": 999999,
     }
-    response = await auth_client.post(
-        url=f"{base_path}/items",
+    response = await admin_client.post(
+        url=api_path("post_cart_item"),
         json=payload
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=409,
         message_error="This item is not available in this quantity"
@@ -162,10 +148,11 @@ async def test_post_cart_quantity_exceeds_stock_product(
 @pytest.mark.post_cart
 @pytest.mark.negative
 async def test_post_cart_product_hide(
-        auth_client: AsyncClient,
+        admin_client: AsyncClient,
         product,
         post_cart_payload: dict[str, Any],
         db_session,
+        api_path
 ):
     setattr(product, "is_active", False)
     await db_session.commit()
@@ -174,11 +161,11 @@ async def test_post_cart_product_hide(
         **post_cart_payload,
         "product_id": product.id
     }
-    response = await auth_client.post(
-        url=f"{base_path}/items",
+    response = await admin_client.post(
+        url=api_path("post_cart_item"),
         json=payload
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=409,
         message_error="This product is not active"
@@ -211,21 +198,22 @@ async def test_post_cart_product_hide(
     ]
 )
 async def test_post_cart_field_invalid_types(
-        auth_client: AsyncClient,
+        admin_client: AsyncClient,
         product,
         post_cart_payload,
         field_name: str,
-        field_value: Any
+        field_value: Any,
+        api_path
 ):
     payload = {
         **post_cart_payload,
         field_name: field_value,
     }
-    response = await auth_client.post(
-        url=f"{base_path}/items",
-        json=payload,
+    response = await admin_client.post(
+        url=api_path("post_cart_item"),
+        json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid integer"
@@ -244,21 +232,22 @@ async def test_post_cart_field_invalid_types(
     ]
 )
 async def test_post_cart_field_under_min_value(
-        auth_client: AsyncClient,
+        admin_client: AsyncClient,
         product,
         field_name: str,
         field_value: int,
-        post_cart_payload: dict[str, Any]
+        post_cart_payload: dict[str, Any],
+        api_path
 ):
     payload = {
         **post_cart_payload,
         field_name: field_value,
     }
-    response = await auth_client.post(
-        url=f"{base_path}/items",
-        json=payload,
+    response = await admin_client.post(
+        url=api_path("post_cart_item"),
+        json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be greater than 0"
@@ -271,13 +260,14 @@ async def test_post_cart_field_under_min_value(
 async def test_post_cart_unauthorized(
         client: AsyncClient,
         products,
-        post_cart_payload: dict[str, Any]
+        post_cart_payload: dict[str, Any],
+        api_path
 ):
     response = await client.post(
-        url=f"{base_path}/items",
-        json=post_cart_payload,
+        url=api_path("post_cart_item"),
+        json=post_cart_payload
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=401,
         message_error="Not authenticated"
@@ -289,16 +279,17 @@ async def test_post_cart_unauthorized(
 async def test_post_cart_invalid_token(
         auth_client: AsyncClient,
         products,
-        post_cart_payload: dict[str, Any]
+        post_cart_payload: dict[str, Any],
+        api_path
 ):
     response = await auth_client.post(
-        url=f"{base_path}/items",
+        url=api_path("post_cart_item"),
         headers={
             "Authorization": "invalid-token",
         },
         json=post_cart_payload,
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=401,
         message_error="Not authenticated"
@@ -309,15 +300,16 @@ async def test_post_cart_invalid_token(
 async def test_post_cart_admin_token(
         admin_client: AsyncClient,
         product,
-        post_cart_payload
+        post_cart_payload,
+        api_path
 ):
     response = await admin_client.post(
-        url=f"{base_path}/items",
+        url=api_path("post_cart_item"),
         json=post_cart_payload,
     )
     parse_response_schema(
         response=response,
         schema=CartListResponseSchema,
-        status_code=201
+        expected_status_code=201
     )
 
