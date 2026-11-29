@@ -1,39 +1,35 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Any, Literal
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from shopapi.schemas.product import ProductResponseSchema
-from tests.utils import parse_response_schema, parse_error_detail, parse_system_error_detail, patch_and_parse
+from shopapi.models import ProductModel, CategoryModel
+from tests.utils.parsing import assert_exception_error_detail, assert_validation_error_detail
+from tests.helpers.products import patch_product_and_parse, get_product_parsed
 
-base_path = "/api/v1/products"
 
 @pytest.mark.update_product
 async def test_update_product_success_get_response(
         admin_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        update_product_payload: dict[str, Any],
+        api_path
 ):
     product = products[0]
-    payload = {
-        "name": "Test Update Product",
-        "description": "Test Update Product",
-        "category_id": 2,
-        "price": "900.10",
-        "stock": 27,
-    }
-    parsed_post = await patch_and_parse(
-        admin_client=admin_client,
+
+    parsed_post = await patch_product_and_parse(
+        client=admin_client,
+        payload=update_product_payload,
         product_id=product.id,
-        payload=payload,
+        api_path=api_path,
     )
-    response_get = await admin_client.get(
-        url=f"{base_path}/{product.id}",
-    )
-    parsed_get = parse_response_schema(
-        response=response_get,
-        schema=ProductResponseSchema,
-        status_code=200
+    parsed_get = await get_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        product_id=product.id,
     )
     assert parsed_post.id == parsed_get.id
     assert parsed_post.category_id == parsed_get.category_id
@@ -48,27 +44,23 @@ async def test_update_product_success_get_response(
 @pytest.mark.update_product
 async def test_update_product_success_payload(
         admin_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        update_product_payload: dict[str, Any],
+        api_path
 ):
     product = products[0]
-    payload = {
-        "name": "Test Update Product",
-        "description": "Test Update Product",
-        "category_id": 2,
-        "price": "900.10",
-        "stock": 27,
-    }
-    parsed = await patch_and_parse(
-        admin_client=admin_client,
+    parsed = await patch_product_and_parse(
+        client=admin_client,
         product_id=product.id,
-        payload=payload,
+        payload=update_product_payload,
+        api_path=api_path
     )
     assert parsed.id == product.id
-    assert parsed.category_id == payload["category_id"]
-    assert parsed.name == payload["name"]
-    assert parsed.description == payload["description"]
-    assert parsed.price == Decimal(str(payload["price"]))
-    assert parsed.stock == payload["stock"]
+    assert parsed.category_id == update_product_payload["category_id"]
+    assert parsed.name == update_product_payload["name"]
+    assert parsed.description == update_product_payload["description"]
+    assert parsed.price == Decimal(str(update_product_payload["price"]))
+    assert parsed.stock == update_product_payload["stock"]
     assert parsed.is_active == product.is_active
     assert parsed.created_at == product.created_at
 
@@ -76,20 +68,17 @@ async def test_update_product_success_payload(
 @pytest.mark.update_product
 async def test_update_product_response_contract(
         admin_client: AsyncClient,
-        products
+        products: list[ProductModel],
+        update_product_payload: dict[str, Any],
+        api_path
 ):
     product = products[0]
-    payload = {
-        "name": "Test Update Product",
-        "description": "Test Update Product",
-        "category_id": 2,
-        "price": "900.10",
-        "stock": 27,
-    }
-    parsed = await patch_and_parse(
-        admin_client=admin_client,
+
+    parsed = await patch_product_and_parse(
+        client=admin_client,
         product_id=product.id,
-        payload=payload,
+        payload=update_product_payload,
+        api_path=api_path
     )
     assert isinstance(parsed.id, int)
     assert isinstance(parsed.category_id, int)
@@ -104,11 +93,13 @@ async def test_update_product_response_contract(
 @pytest.mark.update_product
 async def test_update_product_price_keeps_two_decimals(
         admin_client: AsyncClient,
-        product
+        product: ProductModel,
+        api_path
 ):
-    parsed = await patch_and_parse(
-        admin_client=admin_client,
+    parsed = await patch_product_and_parse(
+        client=admin_client,
         product_id=product.id,
+        api_path=api_path,
         payload={
             "name": "Test Update Product",
         },
@@ -119,11 +110,13 @@ async def test_update_product_price_keeps_two_decimals(
 @pytest.mark.update_product
 async def test_update_product_datetime_is_aware(
         admin_client: AsyncClient,
-        product
+        product: ProductModel,
+        api_path
 ):
-    parsed = await patch_and_parse(
-        admin_client=admin_client,
+    parsed = await patch_product_and_parse(
+        client=admin_client,
         product_id=product.id,
+        api_path=api_path,
         payload={
             "name": "Test Update Product",
         },
@@ -144,14 +137,16 @@ async def test_update_product_datetime_is_aware(
 )
 async def test_update_field(
         admin_client,
-        products,
-        payload_field,
-        payload_value,
+        products: list[ProductModel],
+        payload_field: Literal["name", "description", "category_id", "price", "stock"],
+        payload_value: str | int | float,
+        api_path
 ):
     product = products[0]
-    parsed = await patch_and_parse(
-        admin_client=admin_client,
+    parsed = await patch_product_and_parse(
+        client=admin_client,
         product_id=product.id,
+        api_path=api_path,
         payload={
             payload_field: payload_value
         },
@@ -166,16 +161,20 @@ async def test_update_field(
 @pytest.mark.negative
 async def test_update_product_incorrect_id(
         admin_client: AsyncClient,
-        product
+        product: ProductModel,
+        api_path
 ):
     product_id = 9999999
     response = await admin_client.patch(
-        url=f"{base_path}/{product_id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product_id
+        ),
         json={
             "name": "Test Update Product",
         }
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=404,
         message_error=f"Product with id='{product_id}' not found"
@@ -186,13 +185,17 @@ async def test_update_product_incorrect_id(
 @pytest.mark.negative
 async def test_update_product_empty_data(
         admin_client: AsyncClient,
-        product
+        product: ProductModel,
+        api_path
 ):
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json={}
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=400,
         message_error="No fields provided for update"
@@ -212,21 +215,19 @@ async def test_update_product_empty_data(
 )
 async def test_patch_products_name_and_desc_non_alphabetic_chars(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path,
         field_name: str,
         field_value: str
 ):
     payload = {
         field_name: field_value
     }
-    response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=200,
+    parsed = await patch_product_and_parse(
+        client=admin_client,
+        product_id=product.id,
+        api_path=api_path,
+        payload=payload,
     )
     assert getattr(parsed, field_name) == field_value
 
@@ -244,7 +245,8 @@ async def test_patch_products_name_and_desc_non_alphabetic_chars(
 )
 async def test_patch_products_name_and_desc_numeric_values(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path,
         field_name: str,
         field_value: int | float
 ):
@@ -252,10 +254,13 @@ async def test_patch_products_name_and_desc_numeric_values(
         field_name: field_value
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid string",
@@ -278,18 +283,22 @@ async def test_patch_products_name_and_desc_numeric_values(
 )
 async def test_patch_product_string_fields_invalid_types(
         admin_client: AsyncClient,
-        product,
-        field_name,
-        field_value,
+        product: ProductModel,
+        api_path,
+        field_name: Literal["name", "description"],
+        field_value: Any,
 ):
     payload = {
         field_name: field_value
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid string",
@@ -309,17 +318,21 @@ async def test_patch_product_string_fields_invalid_types(
 )
 async def test_patch_product_none_value_fields(
         admin_client: AsyncClient,
-        product,
-        field_name: str
+        product: ProductModel,
+        api_path,
+        field_name: Literal["name", "category_id", "price", "stock"],
 ):
     payload = {
         field_name: None,
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error=f'Value error, "{field_name}" cannot be null',
@@ -328,7 +341,6 @@ async def test_patch_product_none_value_fields(
 
 """ Check Field name/description (whitespace for sides) """
 @pytest.mark.update_product
-@pytest.mark.negative
 @pytest.mark.parametrize(
     "field_name", [
         "name",
@@ -337,20 +349,18 @@ async def test_patch_product_none_value_fields(
 )
 async def test_patch_product_name_and_description_whitespace_sides(
         admin_client: AsyncClient,
-        product,
-        field_name: str
+        product: ProductModel,
+        api_path,
+        field_name: Literal["name", "description"],
 ):
     payload = {
         field_name: " Whitespaces ",
     }
-    response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=200
+    parsed = await patch_product_and_parse(
+        client=admin_client,
+        product_id=product.id,
+        api_path=api_path,
+        payload=payload,
     )
     assert getattr(parsed, field_name) == payload[field_name].strip()
 
@@ -366,20 +376,18 @@ async def test_patch_product_name_and_description_whitespace_sides(
 )
 async def test_patch_product_name_max_length(
         admin_client: AsyncClient,
-        product,
-        name_values
+        product: ProductModel,
+        api_path,
+        name_values: str
 ):
     payload = {
         "name": name_values,
     }
-    response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=200
+    parsed = await patch_product_and_parse(
+        client=admin_client,
+        product_id=product.id,
+        api_path=api_path,
+        payload=payload,
     )
     assert parsed.name == name_values
 
@@ -388,16 +396,20 @@ async def test_patch_product_name_max_length(
 @pytest.mark.negative
 async def test_patch_product_name_exceeds_max_length(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path,
 ):
     payload = {
         "name": "s" * 201,
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="String should have at most 200 characters",
@@ -413,20 +425,18 @@ async def test_patch_product_name_exceeds_max_length(
 )
 async def test_patch_product_name_min_length(
         admin_client: AsyncClient,
-        product,
-        name_value
+        product: ProductModel,
+        api_path,
+        name_value: str
 ):
     payload = {
         "name": name_value,
     }
-    response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=200
+    parsed = await patch_product_and_parse(
+        client=admin_client,
+        product_id=product.id,
+        api_path=api_path,
+        payload=payload,
     )
     assert parsed.name == name_value
 
@@ -435,16 +445,20 @@ async def test_patch_product_name_min_length(
 @pytest.mark.negative
 async def test_patch_product_name_under_min_length(
         admin_client: AsyncClient,
-        product
+        product: ProductModel,
+        api_path,
 ):
     payload = {
         "name": "",
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="String should have at least 1 character",
@@ -453,22 +467,19 @@ async def test_patch_product_name_under_min_length(
 
 # whitespaces
 @pytest.mark.update_product
-@pytest.mark.negative
 async def test_patch_product_name_whitespace_sides(
         admin_client: AsyncClient,
-        product
+        product: ProductModel,
+        api_path
 ):
     payload = {
         "name": " Whitespaces ",
     }
-    response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=200
+    parsed = await patch_product_and_parse(
+        client=admin_client,
+        product_id=product.id,
+        api_path=api_path,
+        payload=payload,
     )
     assert parsed.name == payload["name"].strip()
 
@@ -477,16 +488,20 @@ async def test_patch_product_name_whitespace_sides(
 @pytest.mark.negative
 async def test_patch_product_name_whitespace_only(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path
 ):
     payload = {
         "name": "  ",
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="String should have at least 1 character",
@@ -504,20 +519,18 @@ async def test_patch_product_name_whitespace_only(
 )
 async def test_patch_product_description_max_length(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path,
         description_value
 ):
     payload = {
         "description": description_value,
     }
-    response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=200
+    parsed = await patch_product_and_parse(
+        client=admin_client,
+        product_id=product.id,
+        api_path=api_path,
+        payload=payload,
     )
     assert parsed.description == description_value
 
@@ -526,16 +539,20 @@ async def test_patch_product_description_max_length(
 @pytest.mark.negative
 async def test_patch_product_description_exceeds_max_length(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path
 ):
     payload = {
         "description": "d" * 3001,
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="String should have at most 3000 characters",
@@ -545,25 +562,22 @@ async def test_patch_product_description_exceeds_max_length(
 @pytest.mark.update_product
 async def test_patch_product_description_min_length(
         admin_client: AsyncClient,
-        product
+        product: ProductModel,
+        api_path
 ):
     payload = {
         "description": "d",
     }
-    response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=200
+    parsed = await patch_product_and_parse(
+        client=admin_client,
+        product_id=product.id,
+        api_path=api_path,
+        payload=payload,
     )
     assert parsed.description == payload["description"]
 
 
 @pytest.mark.update_product
-@pytest.mark.negative
 @pytest.mark.parametrize(
     "description_value", [
         "",
@@ -573,20 +587,18 @@ async def test_patch_product_description_min_length(
 )
 async def test_patch_product_description_none(
         admin_client: AsyncClient,
-        product,
-        description_value
+        product: ProductModel,
+        api_path,
+        description_value: str | None
 ):
     payload = {
         "description": description_value,
     }
-    response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=200
+    parsed = await patch_product_and_parse(
+        client=admin_client,
+        product_id=product.id,
+        api_path=api_path,
+        payload=payload,
     )
     assert parsed.description is None
 
@@ -595,21 +607,19 @@ async def test_patch_product_description_none(
 @pytest.mark.update_product
 async def test_patch_product_category_id_success(
         admin_client: AsyncClient,
-        products,
-        category,
-        db_session
+        products: list[ProductModel],
+        api_path,
+        category: CategoryModel,
+        db_session: AsyncSession,
 ):
     payload = {
         "category_id": products[1].category_id
     }
-    response = await admin_client.patch(
-        url=f"{base_path}/{products[0].id}",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=200
+    parsed = await patch_product_and_parse(
+        client=admin_client,
+        product_id=products[0].id,
+        api_path=api_path,
+        payload=payload,
     )
     assert parsed.category_id == products[1].category_id
 
@@ -630,17 +640,21 @@ async def test_patch_product_category_id_success(
 )
 async def test_patch_product_category_id_invalid_types(
         admin_client: AsyncClient,
-        product,
-        category_id,
+        product: ProductModel,
+        api_path,
+        category_id: Any,
 ):
     payload = {
         "category_id": category_id
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid integer",
@@ -651,20 +665,25 @@ async def test_patch_product_category_id_invalid_types(
 @pytest.mark.negative
 async def test_patch_product_category_id_incorrect_value(
         admin_client: AsyncClient,
-        product
+        product: ProductModel,
+        api_path
 ):
     payload = {
         "category_id": 99999
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=404,
         message_error=f'Category with id={payload["category_id"]} not found'
     )
+
 
 @pytest.mark.update_product
 @pytest.mark.negative
@@ -676,17 +695,21 @@ async def test_patch_product_category_id_incorrect_value(
 )
 async def test_patch_product_category_id_under_min_value(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path,
         category_id: int
 ):
     payload = {
         "category_id": category_id
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be greater than 0",
@@ -707,19 +730,17 @@ async def test_patch_product_category_id_under_min_value(
 async def test_patch_product_price_success(
         admin_client: AsyncClient,
         product,
-        price
+        api_path,
+        price: str | float | Decimal
 ):
     payload = {
         "price": price
     }
-    response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=200
+    parsed = await patch_product_and_parse(
+        client=admin_client,
+        product_id=product.id,
+        api_path=api_path,
+        payload=payload,
     )
     assert parsed.price == Decimal(str(payload["price"]))
 
@@ -734,17 +755,21 @@ async def test_patch_product_price_success(
 )
 async def test_patch_product_price_under_min_value(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path,
         price: int
 ):
     payload = {
         "price": price
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be greater than 0",
@@ -763,17 +788,21 @@ async def test_patch_product_price_under_min_value(
 )
 async def test_patch_product_price_invalid_string_types(
         admin_client: AsyncClient,
-        product,
-        field_value
+        product: ProductModel,
+        api_path,
+        field_value: str
 ):
     payload = {
         "price": field_value
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid decimal"
@@ -781,6 +810,7 @@ async def test_patch_product_price_invalid_string_types(
 
 
 @pytest.mark.update_product
+@pytest.mark.negative
 @pytest.mark.parametrize(
     "field_value", [
         [],
@@ -790,17 +820,21 @@ async def test_patch_product_price_invalid_string_types(
 )
 async def test_patch_product_price_invalid_any_types(
         admin_client: AsyncClient,
-        product,
-        field_value
+        product: ProductModel,
+        api_path,
+        field_value: Any
 ):
     payload = {
         "price": field_value
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Decimal input should be an integer, float, string or Decimal object"
@@ -811,19 +845,17 @@ async def test_patch_product_price_invalid_any_types(
 @pytest.mark.update_product
 async def test_patch_product_stock_success(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path,
 ):
     payload = {
         "stock": 20
     }
-    response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=200
+    parsed = await patch_product_and_parse(
+        client=admin_client,
+        product_id=product.id,
+        api_path=api_path,
+        payload=payload,
     )
     assert parsed.stock == payload["stock"]
 
@@ -845,17 +877,21 @@ async def test_patch_product_stock_success(
 )
 async def test_patch_product_stock_invalid_types(
         admin_client: AsyncClient,
-        product,
-        stock
+        product: ProductModel,
+        api_path,
+        stock: Any
 ):
     payload = {
         "stock": stock
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid integer"
@@ -871,20 +907,18 @@ async def test_patch_product_stock_invalid_types(
 )
 async def test_patch_product_stock_min_value(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path,
         stock: int
 ):
     payload = {
         "stock": stock
     }
-    response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=200
+    parsed = await patch_product_and_parse(
+        client=admin_client,
+        product_id=product.id,
+        api_path=api_path,
+        payload=payload,
     )
     assert parsed.stock == payload["stock"]
 
@@ -893,16 +927,20 @@ async def test_patch_product_stock_min_value(
 @pytest.mark.negative
 async def test_patch_product_stock_under_min_value(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path,
 ):
     payload = {
         "stock": -1
     }
     response = await admin_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be greater than or equal to 0",
@@ -924,16 +962,20 @@ async def test_patch_product_stock_under_min_value(
 )
 async def test_update_product_invalid_types_product_id(
         admin_client: AsyncClient,
-        product,
-        product_id
+        product: ProductModel,
+        api_path,
+        product_id: Any
 ):
     response = await admin_client.patch(
-        url=f"{base_path}/{product_id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product_id
+        ),
         json={
             "name": "Test Update Product",
         }
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid integer, unable to parse string as an integer"
@@ -945,15 +987,19 @@ async def test_update_product_invalid_types_product_id(
 @pytest.mark.negative
 async def test_update_product_unauthorized(
         client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path,
 ):
     response = await client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json={
             "name": "Test Update Product",
         }
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=401,
         message_error="Not authenticated"
@@ -964,11 +1010,16 @@ async def test_update_product_unauthorized(
 @pytest.mark.negative
 async def test_update_product_invalid_token(
         client: AsyncClient,
-        product
+        product: ProductModel,
+        api_path,
 ):
     product = product
+
     response = await client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json={
             "name": "Test Update Product",
         },
@@ -976,7 +1027,7 @@ async def test_update_product_invalid_token(
             "Authorization": "invalid-token"
         }
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=401,
         message_error="Not authenticated"
@@ -987,16 +1038,21 @@ async def test_update_product_invalid_token(
 @pytest.mark.negative
 async def test_update_product_user_token(
         auth_client: AsyncClient,
-        product
+        product: ProductModel,
+        api_path
 ):
     product = product
+
     response = await auth_client.patch(
-        url=f"{base_path}/{product.id}",
+        url=api_path(
+            "patch_product_item",
+            product_id=product.id
+        ),
         json={
             "name": "Test Update Product",
         }
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=403,
         message_error="Admin access required"

@@ -10,9 +10,9 @@ from typing import Any
 
 from shopapi.models import ProductModel
 from tests.schemas import StrictProductListResponse
-from tests.utils.parsing import assert_system_error_detail, assert_error_detail
+from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail
 from tests.utils.parsing import parse_response_schema
-from tests.helpers.products import get_list_products_parsed
+from tests.helpers.products import get_list_product_parsed
 
 
 logger = logging.getLogger(__name__)
@@ -24,9 +24,9 @@ async def test_get_products_response_contract(
         products: list[ProductModel],
         api_path
 ):
-    parsed = await get_list_products_parsed(
+    parsed = await get_list_product_parsed(
         client=auth_client,
-        api_path=api_path,
+        api_path=api_path
     )
     assert isinstance(parsed.total, int)
     assert isinstance(parsed.page, int)
@@ -50,9 +50,9 @@ async def test_get_products_price_keeps_two_decimals(
         products: list[ProductModel],
         api_path
 ):
-    parsed = await get_list_products_parsed(
+    parsed = await get_list_product_parsed(
         client=auth_client,
-        api_path=api_path,
+        api_path=api_path
     )
     for item in parsed.items:
         assert item.price.as_tuple().exponent == -2
@@ -64,9 +64,9 @@ async def test_get_product_datetime_is_aware(
         products: list[ProductModel],
         api_path
 ):
-    parsed = await get_list_products_parsed(
+    parsed = await get_list_product_parsed(
         client=auth_client,
-        api_path=api_path,
+        api_path=api_path
     )
     for item in parsed.items:
         assert item.created_at.tzinfo is not None
@@ -78,9 +78,9 @@ async def test_get_one_product_success(
         product,
         api_path
 ):
-    parsed = await get_list_products_parsed(
+    parsed = await get_list_product_parsed(
         client=auth_client,
-        api_path=api_path,
+        api_path=api_path
     )
     assert parsed.total == 1
     assert parsed.page == 1
@@ -103,9 +103,9 @@ async def test_get_products_success(
         products: list[ProductModel],
         api_path
 ):
-    parsed = await get_list_products_parsed(
+    parsed = await get_list_product_parsed(
         client=auth_client,
-        api_path=api_path,
+        api_path=api_path
     )
     assert parsed.total == len(products)
     assert parsed.page == 1
@@ -135,9 +135,9 @@ async def test_check_get_hide_product(
     setattr(product, "is_active", False)
     await db_session.commit()
 
-    parsed = await get_list_products_parsed(
+    parsed = await get_list_product_parsed(
         client=auth_client,
-        api_path=api_path,
+        api_path=api_path
     )
     expected_ids = [p.id for p in products]
     actual_ids = [p.id for p in parsed.items]
@@ -152,7 +152,7 @@ async def test_get_products_filter_empty_page(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "page": 9
         },
@@ -177,7 +177,7 @@ async def test_get_products_filter_page_size(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "page_size": 2,
         }
@@ -209,7 +209,7 @@ async def test_get_products_filter_page_have_product(
         "page_size": 2,
     }
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params=query_params
     )
     parsed = parse_response_schema(
@@ -278,7 +278,7 @@ async def test_get_products_filter_category_id(
     with allure.step("Отправить GET-запрос с фильтром category_id"):
 
         response = await auth_client.get(
-            url=api_path(f"get_list_products"),
+            url=api_path(f"get_products_list"),
             params={
                 "category_id": category_id,
             }
@@ -360,7 +360,7 @@ async def test_get_products_filter_min_price(
         api_path,
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "min_price": 2000.00,
         }
@@ -392,7 +392,7 @@ async def test_get_products_filter_max_price(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "max_price": 1200.00,
         }
@@ -428,7 +428,7 @@ async def test_get_products_filter_min_max_price(
         "max_price": 2000.00,
     }
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params=query_params
     )
     parsed = parse_response_schema(
@@ -476,7 +476,7 @@ api_path):
         "order": order,
     }
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params=query_params
     )
     parsed = parse_response_schema(
@@ -547,12 +547,12 @@ async def test_get_product_filter_field_category_page_psize_types(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             query_name: query_value
         }
     )
-    assert_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid integer, unable to parse string as an integer",
@@ -583,12 +583,12 @@ async def test_get_products_filter_category_page_psize_under_min_value(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             query_name: query_value
         }
     )
-    assert_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be greater than or equal to 1",
@@ -604,7 +604,7 @@ async def test_get_products_filter_incorrect_category_id(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "category_id": 9999999
         }
@@ -626,7 +626,7 @@ async def test_get_product_filter_page_size_max(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "page_size": 100
         }
@@ -652,7 +652,7 @@ async def test_get_product_filter_page_size_max(
 async def test_get_product_filter_page_size_exceeds_max(auth_client,
                                                         api_path):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "page_size": 101
         }
@@ -692,12 +692,12 @@ async def test_get_product_filter_field_min_max_price_types(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             query_name: query_value
         }
     )
-    assert_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid decimal"
@@ -707,45 +707,47 @@ async def test_get_product_filter_field_min_max_price_types(
 @pytest.mark.get_products
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "query_name, query_value", [
+    "filter_price", [
 
-            pytest.param("min_price", -1, id="min_price-negative-value"),
+            pytest.param("min_price", id="min_price-negative-value"),
 
-            pytest.param("max_price", -1, id="max_price-negative-value"),
+            pytest.param("max_price", id="max_price-negative-value"),
     ]
 )
 async def test_get_products_filter_price_under_min_value(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        query_name:str,
-        query_value:int,
+        filter_price: str,
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
-            query_name: query_value
+            filter_price: -1
         }
     )
-    assert_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be greater than or equal to 0",
     )
 
+
 @pytest.mark.get_products
 @pytest.mark.negative
-async def test_get_product_filter_min_more_max_price(auth_client,
-                                                     api_path):
+async def test_get_product_filter_min_more_max_price(
+        auth_client: AsyncClient,
+        api_path
+):
     query_params={
         "min_price": 3000.00,
         "max_price": 2000.00
     }
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params=query_params
     )
-    assert_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=422,
         message_error="The minimum price must be less than the maximum price"
@@ -763,7 +765,7 @@ async def test_get_product_filter_min_equal_max_price(
         "max_price": 2000.00
     }
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params=query_params
     )
     parsed = parse_response_schema(
@@ -788,7 +790,7 @@ async def test_get_product_filter_min_price_min_value(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "min_price": 0.00
         }
@@ -821,7 +823,7 @@ async def test_get_product_max_price_min_value(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "max_price": 0.00
         }
@@ -856,7 +858,7 @@ async def test_get_products_filter_search(
     name_product = products[1].name
     search_name = name_product.lower().lstrip('test ') # "product 2"
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "search": search_name,
         }
@@ -891,7 +893,7 @@ async def test_get_products_filter_search_uppercase(
     name_product = products[1].name
     search_name = name_product.lower().lstrip('test ')  # "product 2"
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "search": search_name.upper(), # "PRODUCT 2"
         }
@@ -919,7 +921,7 @@ async def test_get_products_filter_search_space_around(
     name_product = products[1].name
     search_name = name_product.lower().lstrip('test ')  # "product 2"
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "search": f" {search_name} ", # " product 2 "
         }
@@ -953,12 +955,12 @@ async def test_get_product_filter_search_invalid_types(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "search": search
         }
     )
-    assert_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="String should have at least 1 character",
@@ -973,7 +975,7 @@ async def test_get_product_filter_search_min_value(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "search": "g",
         }
@@ -1005,7 +1007,7 @@ async def test_get_product_filter_search_max_value(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "search": "s"*100,
         }
@@ -1038,7 +1040,7 @@ async def test_get_product_filter_search_exceeds_max_value(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "search": "s"*101,
         }
@@ -1070,12 +1072,12 @@ async def test_get_product_filter_sort_by_invalid_types(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "sort_by": sort_by
         }
     )
-    assert_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be 'price', 'name' or 'created_at'",
@@ -1095,7 +1097,7 @@ async def test_get_product_filter_sort_by_same_price(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "sort_by": "price",
             "order": order,
@@ -1131,7 +1133,7 @@ async def test_get_product_filter_sort_by_same_name(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "sort_by": "name",
             "order": order,
@@ -1178,12 +1180,12 @@ async def test_get_product_filter_order_invalid_types(
         api_path
 ):
     response = await auth_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         params={
             "order": order
         }
     )
-    assert_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be 'desc' or 'asc'",
@@ -1199,9 +1201,9 @@ async def test_get_product_unauthorized(
         api_path
 ):
     response = await client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
     )
-    assert_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=401,
         message_error="Not authenticated"
@@ -1216,12 +1218,12 @@ async def test_get_product_invalid_token(
         api_path
 ):
     response = await client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
         headers={
             "Authorization": "invalid-token",
         }
     )
-    assert_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=401,
         message_error="Not authenticated"
@@ -1235,7 +1237,7 @@ async def test_get_product_admin_token(
         api_path
 ):
     response = await admin_client.get(
-        url=api_path("get_list_products"),
+        url=api_path("get_products_list"),
     )
     parse_response_schema(
         response=response,

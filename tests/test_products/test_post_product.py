@@ -1,42 +1,31 @@
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
+from typing import Any, Literal
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from shopapi.models import ProductModel
+from shopapi.models import CategoryModel
 from shopapi.schemas.product import ProductResponseSchema
 from tests.conftest import db_session
-from tests.utils import parse_response_schema, parse_error_detail, parse_system_error_detail
 
-base_path = "/api/v1/products"
-
-
-async def _post_product(
-        client,
-        payload,
-):
-    response = await client.post(
-        url="/api/v1/products/",
-        json=payload,
-    )
-    return response
+from shopapi.models import ProductModel
+from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail, parse_response_schema
+from tests.helpers.products import post_product_parsed, get_product_parsed
 
 
 @pytest.mark.post_product
 async def test_post_product_response_contract(
         admin_client: AsyncClient,
-        post_product_payload
+        post_product_payload: dict[str, Any],
+        api_path
 ):
-    response = await _post_product(
-        admin_client,
-        post_product_payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=post_product_payload
     )
     assert isinstance(parsed.id, int)
     assert isinstance(parsed.category_id, int)
@@ -51,16 +40,13 @@ async def test_post_product_response_contract(
 @pytest.mark.post_product
 async def test_post_product_price_keeps_two_decimals(
         admin_client: AsyncClient,
-        post_product_payload
+        post_product_payload: dict[str, Any],
+        api_path
 ):
-    response = await _post_product(
-        admin_client,
-        post_product_payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=post_product_payload
     )
     assert parsed.price.as_tuple().exponent == -2
 
@@ -68,16 +54,13 @@ async def test_post_product_price_keeps_two_decimals(
 @pytest.mark.get_product_id
 async def test_post_product_datetime_is_aware(
         admin_client: AsyncClient,
-        post_product_payload
+        post_product_payload: dict[str, Any],
+        api_path
 ):
-    response = await _post_product(
-        admin_client,
-        post_product_payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=post_product_payload
     )
     assert parsed.created_at.tzinfo is not None
 
@@ -85,17 +68,14 @@ async def test_post_product_datetime_is_aware(
 @pytest.mark.post_product
 async def test_post_product_success_payload(
         admin_client: AsyncClient,
-        post_product_payload,
-        db_session
+        post_product_payload: dict[str, Any],
+        db_session: AsyncSession,
+        api_path
 ):
-    response = await _post_product(
-        admin_client,
-        post_product_payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=post_product_payload
     )
     saved_product = (await db_session.execute(
         select(ProductModel).where(ProductModel.id == parsed.id)
@@ -117,24 +97,22 @@ async def test_post_product_success_payload(
 @pytest.mark.post_product
 async def test_post_product_success_get_response(
         admin_client: AsyncClient,
-        post_product_payload
+        post_product_payload: dict[str, Any],
+        api_path
 ):
-    response_post = await _post_product(
-        admin_client,
-        post_product_payload
-    )
-    response_get = await admin_client.get(
-        url=f"{base_path}/{response_post.json()['id']}"
+    response_post = await admin_client.post(
+        url=api_path("post_product"),
+        json=post_product_payload
     )
     parsed_post = parse_response_schema(
         response=response_post,
         schema=ProductResponseSchema,
-        status_code=201
+        expected_status_code=201
     )
-    parsed_get = parse_response_schema(
-        response=response_get,
-        schema=ProductResponseSchema,
-        status_code=200
+    parsed_get = await get_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        product_id=response_post.json()['id']
     )
     assert parsed_post.id == parsed_get.id
     assert parsed_post.category_id == parsed_get.category_id
@@ -158,7 +136,8 @@ async def test_post_product_success_get_response(
 )
 async def test_post_products_name_and_desc_non_alphabetic_chars(
         admin_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path,
         field_name: str,
         field_values: str
 ):
@@ -166,14 +145,10 @@ async def test_post_products_name_and_desc_non_alphabetic_chars(
         **post_product_payload,
         field_name : field_values
     }
-    response = await admin_client.post(
-        url=f"{base_path}/",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201,
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=payload
     )
     assert getattr(parsed, field_name) == field_values
 
@@ -191,7 +166,8 @@ async def test_post_products_name_and_desc_non_alphabetic_chars(
 )
 async def test_post_products_name_and_desc_numeric_values(
         admin_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path,
         field_name: str,
         field_value: int | float
 ):
@@ -200,10 +176,10 @@ async def test_post_products_name_and_desc_numeric_values(
         field_name : field_value
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid string",
@@ -227,9 +203,10 @@ async def test_post_products_name_and_desc_numeric_values(
 )
 async def test_post_product_string_fields_invalid_types(
         admin_client: AsyncClient,
-        post_product_payload,
-        field_name,
-        field_values,
+        post_product_payload: dict[str, Any],
+        api_path,
+        field_name: Literal["name", "description"],
+        field_values: Any,
 
 ):
     payload = {
@@ -237,10 +214,10 @@ async def test_post_product_string_fields_invalid_types(
         field_name: field_values,
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid string",
@@ -258,21 +235,18 @@ async def test_post_product_string_fields_invalid_types(
 )
 async def test_post_product_name_and_description_whitespace_sides(
         admin_client: AsyncClient,
-        post_product_payload,
-        field_name: str
+        post_product_payload: dict[str, Any],
+        api_path,
+        field_name: Literal["name", "description"],
 ):
     payload = {
         **post_product_payload,
         field_name: " Whitespaces ",
     }
-    response = await admin_client.post(
-        url=f"{base_path}/",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=payload
     )
     assert getattr(parsed, field_name) == payload[field_name].strip()
 
@@ -288,21 +262,18 @@ async def test_post_product_name_and_description_whitespace_sides(
 )
 async def test_post_product_name_max_length(
         admin_client: AsyncClient,
-        post_product_payload,
-        name_values
+        post_product_payload: dict[str, Any],
+        api_path,
+        name_values: str
 ):
     payload = {
         **post_product_payload,
-        "name":name_values,
+        "name": name_values,
     }
-    response = await admin_client.post(
-        url=f"{base_path}/",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=payload
     )
     assert parsed.name == name_values
 
@@ -311,17 +282,18 @@ async def test_post_product_name_max_length(
 @pytest.mark.negative
 async def test_post_product_name_exceeds_max_length(
         admin_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path
 ):
     payload = {
         **post_product_payload,
         "name": "s" * 201,
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="String should have at most 200 characters",
@@ -337,21 +309,18 @@ async def test_post_product_name_exceeds_max_length(
 )
 async def test_post_product_name_min_length(
         admin_client: AsyncClient,
-        post_product_payload,
-        name_values
+        post_product_payload: dict[str, Any],
+        api_path,
+        name_values: str
 ):
     payload = {
         **post_product_payload,
         "name":name_values,
     }
-    response = await admin_client.post(
-        url=f"{base_path}/",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=payload
     )
     assert parsed.name == name_values
 
@@ -360,17 +329,18 @@ async def test_post_product_name_min_length(
 @pytest.mark.negative
 async def test_post_product_name_under_min_length(
         admin_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path
 ):
     payload = {
         **post_product_payload,
         "name": "",
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="String should have at least 1 character",
@@ -382,20 +352,17 @@ async def test_post_product_name_under_min_length(
 @pytest.mark.negative
 async def test_post_product_name_space_around(
         admin_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path,
 ):
     payload = {
         **post_product_payload,
         "name": " Whitespaces ",
     }
-    response = await admin_client.post(
-        url=f"{base_path}/",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=payload
     )
     assert parsed.name == payload["name"].strip()
 
@@ -404,17 +371,18 @@ async def test_post_product_name_space_around(
 @pytest.mark.negative
 async def test_post_product_name_whitespace_only(
         admin_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path
 ):
     payload = {
         **post_product_payload,
         "name": "  ",
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="String should have at least 1 character",
@@ -432,21 +400,18 @@ async def test_post_product_name_whitespace_only(
 )
 async def test_post_product_description_max_length(
         admin_client: AsyncClient,
-        post_product_payload,
-        description_values
+        post_product_payload: dict[str, Any],
+        api_path,
+        description_values: str
 ):
     payload = {
         **post_product_payload,
         "description": description_values,
     }
-    response = await admin_client.post(
-        url=f"{base_path}/",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=payload
     )
     assert parsed.description == description_values
 
@@ -455,17 +420,18 @@ async def test_post_product_description_max_length(
 @pytest.mark.negative
 async def test_post_product_description_exceeds_max_length(
         admin_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path
 ):
     payload = {
         **post_product_payload,
         "description": "d" * 3001,
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="String should have at most 3000 characters",
@@ -475,20 +441,17 @@ async def test_post_product_description_exceeds_max_length(
 @pytest.mark.post_product
 async def test_post_product_description_min_length(
         admin_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path
 ):
     payload = {
         **post_product_payload,
         "description": "d",
     }
-    response = await admin_client.post(
-        url=f"{base_path}/",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=payload
     )
     assert parsed.description == payload["description"]
 
@@ -504,21 +467,18 @@ async def test_post_product_description_min_length(
 )
 async def test_post_product_description_none(
         admin_client: AsyncClient,
-        post_product_payload,
-        description_values
+        post_product_payload: dict[str, Any],
+        api_path,
+        description_values: str | None
 ):
     payload = {
         **post_product_payload,
         "description": description_values,
     }
-    response = await admin_client.post(
-        url=f"{base_path}/",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=payload
     )
     assert parsed.description is None
 
@@ -527,22 +487,19 @@ async def test_post_product_description_none(
 @pytest.mark.post_product
 async def test_post_product_category_id_success(
         admin_client: AsyncClient,
-        post_product_payload,
-        category,
-        db_session
+        post_product_payload: dict[str, Any],
+        api_path,
+        category: CategoryModel,
+        db_session: AsyncSession,
 ):
     payload = {
         **post_product_payload,
         "category_id": category.id
     }
-    response = await admin_client.post(
-        url=f"{base_path}/",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=payload
     )
     assert parsed.category_id == category.id
 
@@ -564,18 +521,19 @@ async def test_post_product_category_id_success(
 )
 async def test_post_product_category_id_invalid_types(
         admin_client: AsyncClient,
-        post_product_payload,
-        field_value,
+        post_product_payload: dict[str, Any],
+        api_path,
+        field_value: Any,
 ):
     payload = {
         **post_product_payload,
         "category_id": field_value
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid integer",
@@ -586,17 +544,18 @@ async def test_post_product_category_id_invalid_types(
 @pytest.mark.negative
 async def test_post_product_category_id_incorrect_value(
         admin_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path,
 ):
     payload = {
         **post_product_payload,
         "category_id": 99999
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=404,
         message_error=f"Category with id={payload["category_id"]} not found"
@@ -613,7 +572,8 @@ async def test_post_product_category_id_incorrect_value(
 )
 async def test_post_product_category_id_under_min_value(
         admin_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path,
         field_value: int
 ):
     payload = {
@@ -621,10 +581,10 @@ async def test_post_product_category_id_under_min_value(
         "category_id": field_value
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be greater than 0",
@@ -644,21 +604,18 @@ async def test_post_product_category_id_under_min_value(
 )
 async def test_post_product_price_success(
         admin_client: AsyncClient,
-        post_product_payload,
-        field_value
+        post_product_payload: dict[str, Any],
+        api_path,
+        field_value: str | float | int
 ):
     payload = {
         **post_product_payload,
         "price": field_value
     }
-    response = await admin_client.post(
-        url=f"{base_path}/",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=payload
     )
     assert parsed.price == Decimal(str(payload["price"]))
 
@@ -673,7 +630,8 @@ async def test_post_product_price_success(
 )
 async def test_post_product_price_under_min_value(
         admin_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path,
         field_value: int
 ):
     payload = {
@@ -681,10 +639,10 @@ async def test_post_product_price_under_min_value(
         "price": field_value
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be greater than 0",
@@ -703,18 +661,19 @@ async def test_post_product_price_under_min_value(
 )
 async def test_post_product_price_invalid_string_types(
         admin_client: AsyncClient,
-        post_product_payload,
-        field_value
+        post_product_payload: dict[str, Any],
+        api_path,
+        field_value: str
 ):
     payload = {
         **post_product_payload,
         "price": field_value
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid decimal"
@@ -722,6 +681,7 @@ async def test_post_product_price_invalid_string_types(
 
 
 @pytest.mark.post_product
+@pytest.mark.negative
 @pytest.mark.parametrize(
     "field_value", [
         [],
@@ -732,18 +692,19 @@ async def test_post_product_price_invalid_string_types(
 )
 async def test_post_product_price_invalid_any_types(
         admin_client: AsyncClient,
-        post_product_payload,
-        field_value
+        post_product_payload: dict[str, Any],
+        api_path,
+        field_value: Any
 ):
     payload = {
         **post_product_payload,
         "price": field_value
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Decimal input should be an integer, float, string or Decimal object"
@@ -754,20 +715,17 @@ async def test_post_product_price_invalid_any_types(
 @pytest.mark.post_product
 async def test_post_product_stock_success(
         admin_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path
 ):
     payload = {
         **post_product_payload,
         "stock": 20
     }
-    response = await admin_client.post(
-        url=f"{base_path}/",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=payload
     )
     assert parsed.stock == payload["stock"]
 
@@ -790,18 +748,19 @@ async def test_post_product_stock_success(
 )
 async def test_post_product_stock_invalid_types(
         admin_client: AsyncClient,
-        post_product_payload,
-        field_value
+        post_product_payload: dict[str, Any],
+        api_path,
+        field_value: Any
 ):
     payload = {
         **post_product_payload,
         "stock": field_value
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid integer"
@@ -817,21 +776,18 @@ async def test_post_product_stock_invalid_types(
 )
 async def test_post_product_stock_min_value(
         admin_client: AsyncClient,
-        post_product_payload,
-        field_value: int
+        post_product_payload: dict[str, Any],
+        api_path,
+        field_value: int,
 ):
     payload = {
         **post_product_payload,
         "stock": field_value
     }
-    response = await admin_client.post(
-        url=f"{base_path}/",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=payload
     )
     assert parsed.stock == payload["stock"]
 
@@ -840,17 +796,18 @@ async def test_post_product_stock_min_value(
 @pytest.mark.negative
 async def test_post_product_stock_under_min_value(
         admin_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path,
 ):
     payload = {
         **post_product_payload,
         "stock": -1
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be greater than or equal to 0",
@@ -869,21 +826,18 @@ async def test_post_product_stock_under_min_value(
 )
 async def test_post_product_is_active_success(
         admin_client: AsyncClient,
-        post_product_payload,
-        field_value
+        post_product_payload: dict[str, Any],
+        api_path,
+        field_value: bool | str
 ):
     payload = {
         **post_product_payload,
         "is_active": field_value
     }
-    response = await admin_client.post(
-        url=f"{base_path}/",
-        json=payload
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=ProductResponseSchema,
-        status_code=201
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=payload
     )
     assert str(parsed.is_active) == str(payload["is_active"])
 
@@ -902,18 +856,19 @@ async def test_post_product_is_active_success(
 )
 async def test_post_product_is_active_invalid_to_interpret(
         admin_client: AsyncClient,
-        post_product_payload,
-        field_value
+        post_product_payload: dict[str, Any],
+        api_path,
+        field_value: str | float | int
 ):
     payload = {
         **post_product_payload,
         "is_active": field_value
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid boolean, unable to interpret input"
@@ -932,18 +887,19 @@ async def test_post_product_is_active_invalid_to_interpret(
 )
 async def test_post_product_is_active_invalid_any_types(
         admin_client: AsyncClient,
-        post_product_payload,
-        field_value
+        post_product_payload: dict[str, Any],
+        api_path,
+        field_value: Any
 ):
     payload = {
         **post_product_payload,
         "is_active": field_value
     }
     response = await admin_client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         json=payload
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid boolean"
@@ -955,13 +911,14 @@ async def test_post_product_is_active_invalid_any_types(
 @pytest.mark.negative
 async def test_post_product_unauthorized(
         client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path,
 ):
     response = await client.post(
-        url=f"{base_path}/",
-        json=post_product_payload,
+        url=api_path("post_product"),
+        json=post_product_payload
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=401,
         message_error="Not authenticated",
@@ -972,16 +929,17 @@ async def test_post_product_unauthorized(
 @pytest.mark.negative
 async def test_post_product_invalid_token(
         client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path
 ):
     response = await client.post(
-        url=f"{base_path}/",
+        url=api_path("post_product"),
         headers={
             "Authorization": "invalid-token",
         },
-        json=post_product_payload,
+        json=post_product_payload
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=401,
         message_error="Not authenticated"
@@ -992,13 +950,14 @@ async def test_post_product_invalid_token(
 @pytest.mark.negative
 async def test_post_product_user_token(
         auth_client: AsyncClient,
-        post_product_payload,
+        post_product_payload: dict[str, Any],
+        api_path,
 ):
     response = await auth_client.post(
-        url=f"{base_path}/",
-        json=post_product_payload,
+        url=api_path("post_product"),
+        json=post_product_payload
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=403,
         message_error="Admin access required"

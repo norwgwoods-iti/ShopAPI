@@ -1,35 +1,38 @@
+from typing import Any
+
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from shopapi.models import ProductModel
 from shopapi.schemas.product import ProductStatusUpdateResponseSchema
-from tests.utils import parse_response_schema, parse_system_error_detail, parse_error_detail
-
-base_path = 'api/v1/products'
+from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail, parse_response_schema
 
 
 @pytest.mark.update_product_status
 @pytest.mark.asyncio
 async def test_update_status_product_false(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path
 ):
     assert product.is_active is True
     payload = {
         "is_active": False,
     }
     response_patch = await admin_client.patch(
-        f'{base_path}/{product.id}/status',
+        url=api_path("patch_product_item_status", product_id=product.id),
         json=payload,
     )
     parsed = parse_response_schema(
         response=response_patch,
         schema=ProductStatusUpdateResponseSchema,
-        status_code=200
+        expected_status_code=200
     )
     assert parsed.is_active is False
 
     response_get = await admin_client.get(
-        f'{base_path}/{product.id}',
+        url=api_path("get_product_item", product_id=product.id),
     )
     result = response_get.json()
     assert result['is_active'] == payload['is_active']
@@ -39,8 +42,9 @@ async def test_update_status_product_false(
 @pytest.mark.asyncio
 async def test_update_status_product_true(
         admin_client: AsyncClient,
-        product,
-        db_session,
+        product: ProductModel,
+        db_session: AsyncSession,
+        api_path,
 ):
     setattr(product, "is_active", False)
     await db_session.commit()
@@ -51,18 +55,18 @@ async def test_update_status_product_true(
         "is_active": True,
     }
     response_patch = await admin_client.patch(
-        url=f'{base_path}/{product.id}/status',
+        url=api_path("patch_product_item_status", product_id=product.id),
         json=payload,
     )
     parsed = parse_response_schema(
         response=response_patch,
         schema=ProductStatusUpdateResponseSchema,
-        status_code=200
+        expected_status_code=200
     )
     assert parsed.is_active is True
 
     response_get = await admin_client.get(
-        f'{base_path}/{product.id}',
+        url=api_path("get_product_item", product_id=product.id),
     )
     result = response_get.json()
     assert result['is_active'] == payload['is_active']
@@ -77,17 +81,18 @@ async def test_update_status_product_true(
 )
 async def test_update_status_product_invalid_payload(
         admin_client: AsyncClient,
-        product,
-        check_values: str,
+        product: ProductModel,
+        check_values: str | int,
+        api_path
 ):
     payload = {
         "is_active": check_values,
     }
     response = await admin_client.patch(
-        url=f'{base_path}/{product.id}/status',
-        json=payload
+        url=api_path("patch_product_item_status", product_id=product.id),
+        json=payload,
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid boolean, unable to interpret input",
@@ -98,13 +103,14 @@ async def test_update_status_product_invalid_payload(
 @pytest.mark.negative
 async def test_update_status_product_no_body(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
+        api_path
 ):
     response = await admin_client.patch(
-        url=f'{base_path}/{product.id}/status',
+        url=api_path("patch_product_item_status", product_id=product.id),
         json={},
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Field required",
@@ -126,21 +132,21 @@ async def test_update_status_product_no_body(
 )
 async def test_update_status_invalid_types_product_id(
         admin_client: AsyncClient,
-        product,
-        product_id
+        product: ProductModel,
+        api_path,
+        product_id: Any
 ):
     response = await admin_client.patch(
-        url=f"{base_path}/{product_id}/status",
+        url=api_path("patch_product_item_status", product_id=product_id),
         json={
             "is_active": False
         }
     )
-    parse_system_error_detail(
+    assert_validation_error_detail(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid integer, unable to parse string as an integer"
     )
-
 
 
 """ Authorization Check """
@@ -148,19 +154,20 @@ async def test_update_status_invalid_types_product_id(
 @pytest.mark.negative
 async def test_update_status_unauthorize(
         client: AsyncClient,
-        product,
-        db_session
+        product: ProductModel,
+        api_path,
+        db_session: AsyncSession
 ):
     setattr(product, "is_active", False)
     await db_session.commit()
 
     response = await client.patch(
-        url=f'{base_path}/{product.id}/status',
+        url=api_path("patch_product_item_status", product_id=product.id),
         json={
-            "is_active": True,
-        },
+            "is_active": True
+        }
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=401,
         message_error="Not authenticated"
@@ -171,22 +178,23 @@ async def test_update_status_unauthorize(
 @pytest.mark.negative
 async def test_update_status_invalid_token(
         client: AsyncClient,
-        product,
-        db_session
+        product: ProductModel,
+        db_session: AsyncSession,
+        api_path,
 ):
     setattr(product, "is_active", False)
     await db_session.commit()
 
     response = await client.patch(
-        url=f'{base_path}/{product.id}/status',
+        url=api_path("patch_product_item_status", product_id=product.id),
         headers={
             "Authorization": "invalid-token",
         },
         json={
-            "is_active": True,
-        },
+            "is_active": True
+        }
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=401,
         message_error="Not authenticated"
@@ -197,19 +205,20 @@ async def test_update_status_invalid_token(
 @pytest.mark.negative
 async def test_update_status_with_user_token(
         auth_client: AsyncClient,
-        product,
-        db_session
+        product: ProductModel,
+        db_session: AsyncSession,
+        api_path,
 ):
     setattr(product, "is_active", False)
     await db_session.commit()
 
     response = await auth_client.patch(
-        url=f'{base_path}/{product.id}/status',
+        url=api_path("patch_product_item_status", product_id=product.id),
         json={
-            "is_active": True,
-        },
+            "is_active": True
+        }
     )
-    parse_error_detail(
+    assert_exception_error_detail(
         response=response,
         expected_status_code=403,
         message_error="Admin access required"
