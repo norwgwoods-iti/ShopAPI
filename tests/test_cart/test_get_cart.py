@@ -4,38 +4,19 @@ import pytest
 from httpx import AsyncClient
 
 from shopapi.schemas.cart import CartListResponseSchema
-from tests.utils import parse_response_schema
-
-base_path = "/api/v1/cart"
-
-
-async def _parsed_get_cart(
-        client: AsyncClient,
-):
-    response = await client.get(
-        url=f"{base_path}/",
-    )
-    parsed = parse_response_schema(
-        response=response,
-        schema=CartListResponseSchema,
-        status_code=200
-    )
-    return parsed
-
-
-@pytest.mark.get_cart
-@pytest.mark.negative
-async def test_():
-    ...
+from tests.utils.parsing import parse_response_schema
+from tests.helpers.cart import get_cart_parsed
 
 
 @pytest.mark.get_cart
 async def test_get_cart_response_types_contract(
         auth_client: AsyncClient,
-        post_cart_one_product
+        cart_with_one_product,
+        api_path
 ):
-    parsed = await _parsed_get_cart(
-        client=auth_client
+    parsed = await get_cart_parsed(
+        client=auth_client,
+        api_path=api_path
     )
     assert isinstance(parsed.total_amount, Decimal)
     for item in parsed.items:
@@ -50,10 +31,12 @@ async def test_get_cart_response_types_contract(
 @pytest.mark.get_cart
 async def test_get_cart_field_keeps_two_decimals(
         auth_client: AsyncClient,
-        post_cart_one_product
+        cart_with_one_product,
+        api_path
 ):
-    parsed = await _parsed_get_cart(
-        client=auth_client
+    parsed = await get_cart_parsed(
+        client=auth_client,
+        api_path=api_path
     )
     assert parsed.total_amount.as_tuple().exponent == -2
     for item in parsed.items:
@@ -65,24 +48,25 @@ async def test_get_cart_field_keeps_two_decimals(
 async def test_get_cart_success_get_response(
         auth_client: AsyncClient,
         product,
-        post_cart_payload: dict[str, Any]
+        post_cart_payload: dict[str, Any],
+        api_path
 ):
     response_post = await auth_client.post(
-        url=f"{base_path}/items",
+        url=(api_path("post_cart_item")),
         json=post_cart_payload
     )
     parsed_post = parse_response_schema(
         response=response_post,
         schema=CartListResponseSchema,
-        status_code=201
+        expected_status_code=201
     )
     response_get = await auth_client.get(
-        url=f"{base_path}/",
+        url=(api_path("get_cart"))
     )
     parsed_get = parse_response_schema(
         response=response_get,
         schema=CartListResponseSchema,
-        status_code=200,
+        expected_status_code=200,
     )
     assert parsed_post.total_amount == parsed_get.total_amount
 
@@ -100,12 +84,14 @@ async def test_get_cart_success_get_response(
 @pytest.mark.get_cart
 async def test_get_cart_success_payload(
         auth_client: AsyncClient,
-        post_cart_one_product,
+        cart_with_one_product,
         product,
-        post_cart_payload
+        post_cart_payload,
+        api_path
 ):
-    parsed = await _parsed_get_cart(
-        client=auth_client
+    parsed = await get_cart_parsed(
+        client=auth_client,
+        api_path=api_path
     )
     for item in parsed.items:
         assert item.product_id == product.id
@@ -115,9 +101,11 @@ async def test_get_cart_success_payload(
 @pytest.mark.get_cart
 async def test_get_cart_empty(
         auth_client: AsyncClient,
+        api_path
 ):
-    parsed = await _parsed_get_cart(
-        client=auth_client
+    parsed = await get_cart_parsed(
+        client=auth_client,
+        api_path=api_path
     )
     assert parsed.total_amount == 0
     assert parsed.items == [] or None
@@ -127,10 +115,12 @@ async def test_get_cart_empty(
 async def test_get_cart_unit_price(
         auth_client: AsyncClient,
         post_cart_payload: dict[str, Any],
-        product
+        product,
+        api_path
 ):
-    parsed = await _parsed_get_cart(
-        client=auth_client
+    parsed = await get_cart_parsed(
+        client=auth_client,
+        api_path=api_path
     )
     for item in parsed.items:
         assert item.unit_price == product.price
@@ -139,11 +129,13 @@ async def test_get_cart_unit_price(
 @pytest.mark.get_cart
 async def test_get_cart_name(
         auth_client: AsyncClient,
-        post_cart_one_product,
-        product
+        cart_with_one_product,
+        product,
+        api_path
 ):
-    parsed = await _parsed_get_cart(
-        client=auth_client
+    parsed = await get_cart_parsed(
+        client=auth_client,
+        api_path=api_path
     )
     for item in parsed.items:
         assert item.name == product.name
@@ -153,10 +145,12 @@ async def test_get_cart_name(
 async def test_get_cart_subtotal(
         auth_client: AsyncClient,
         post_cart_payload: dict[str, Any],
-        product
+        product,
+        api_path
 ):
-    parsed = await _parsed_get_cart(
-        client=auth_client
+    parsed = await get_cart_parsed(
+        client=auth_client,
+        api_path=api_path
     )
     execute_subtotal = int(post_cart_payload["quantity"]) * int(product.price)
     for item in parsed.items:
@@ -165,13 +159,15 @@ async def test_get_cart_subtotal(
 
 @pytest.mark.get_cart
 async def test_get_cart_total_amount_one_product(
-     auth_client: AsyncClient,
-     product,
-     post_cart_one_product,
-    post_cart_payload: dict[str, Any],
+        auth_client: AsyncClient,
+        product,
+        cart_with_one_product,
+        post_cart_payload: dict[str, Any],
+        api_path
 ):
-    parsed = await _parsed_get_cart(
-        client=auth_client
+    parsed = await get_cart_parsed(
+        client=auth_client,
+        api_path=api_path
     )
     execute_subtotal = int(post_cart_payload["quantity"]) * int(product.price)
     assert parsed.total_amount == execute_subtotal
@@ -180,12 +176,14 @@ async def test_get_cart_total_amount_one_product(
 @pytest.mark.get_cart
 async def test_get_cart_total_amount_many_products(
         auth_client: AsyncClient,
-        post_cart_many_products,
+        cart_with_many_products,
         products,
         post_cart_payload: dict[str, Any],
+        api_path
 ):
-    parsed = await _parsed_get_cart(
-        client=auth_client
+    parsed = await get_cart_parsed(
+        client=auth_client,
+        api_path=api_path
     )
     expected_parsed_total_amount = sum(
         (item.unit_price * item.quantity for item in parsed.items),
@@ -198,12 +196,14 @@ async def test_get_cart_total_amount_many_products(
 
 @pytest.mark.get_cart
 async def test_get_cart_assert_unit_price_and_product_price(
-     auth_client: AsyncClient,
-     product,
-     post_cart_payload
+        auth_client: AsyncClient,
+        product,
+        post_cart_payload,
+        api_path
 ):
-    parsed = await _parsed_get_cart(
-        client=auth_client
+    parsed = await get_cart_parsed(
+        client=auth_client,
+        api_path=api_path
     )
     for item in parsed.items:
         assert item.unit_price == product.price
