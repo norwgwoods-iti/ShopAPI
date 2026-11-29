@@ -6,26 +6,21 @@ from httpx import AsyncClient
 from shopapi.schemas.cart import CartListResponseSchema
 from tests.utils.parsing import parse_response_schema
 from tests.helpers.cart import get_cart_parsed
+from tests.schemas import StrictCartListResponse
 
 
 @pytest.mark.get_cart
-async def test_get_cart_response_types_contract(
+async def test_get_cart_response_contract(
         auth_client: AsyncClient,
         cart_with_one_product,
         api_path
 ):
     parsed = await get_cart_parsed(
         client=auth_client,
-        api_path=api_path
+        api_path=api_path,
+        schema=StrictCartListResponse
     )
-    assert isinstance(parsed.total_amount, Decimal)
-    for item in parsed.items:
-        assert isinstance(item.id, int)
-        assert isinstance(item.product_id, int)
-        assert isinstance(item.name, str)
-        assert isinstance(item.unit_price, Decimal)
-        assert isinstance(item.quantity, int)
-        assert isinstance(item.subtotal, Decimal)
+    assert len(parsed.items) > 0
 
 
 @pytest.mark.get_cart

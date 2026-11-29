@@ -7,10 +7,30 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shopapi.models import ProductModel
 from shopapi.schemas.product import ProductStatusUpdateResponseSchema
 from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail, parse_response_schema
+from tests.schemas import StrictProductStatusUpdateResponse
 
 
 @pytest.mark.update_product_status
-@pytest.mark.asyncio
+async def test_update_status_product_response_contract(
+        admin_client: AsyncClient,
+        product: ProductModel,
+        api_path
+):
+    payload = {
+        "is_active": False,
+    }
+    response_patch = await admin_client.patch(
+        url=api_path("patch_product_item_status", product_id=product.id),
+        json=payload,
+    )
+    parsed = parse_response_schema(
+        response=response_patch,
+        schema=StrictProductStatusUpdateResponse,
+        expected_status_code=200
+    )
+
+
+@pytest.mark.update_product_status
 async def test_update_status_product_false(
         admin_client: AsyncClient,
         product: ProductModel,
@@ -39,7 +59,6 @@ async def test_update_status_product_false(
 
 
 @pytest.mark.update_product_status
-@pytest.mark.asyncio
 async def test_update_status_product_true(
         admin_client: AsyncClient,
         product: ProductModel,

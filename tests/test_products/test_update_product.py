@@ -9,6 +9,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shopapi.models import ProductModel, CategoryModel
 from tests.utils.parsing import assert_exception_error_detail, assert_validation_error_detail
 from tests.helpers.products import patch_product_and_parse, get_product_parsed
+from tests.schemas import StrictProductResponse
+
+
+@pytest.mark.update_product
+async def test_update_product_response_contract(
+        admin_client: AsyncClient,
+        products: list[ProductModel],
+        update_product_payload: dict[str, Any],
+        api_path
+):
+    product = products[0]
+    await patch_product_and_parse(
+        client=admin_client,
+        product_id=product.id,
+        payload=update_product_payload,
+        api_path=api_path,
+        schema=StrictProductResponse
+    )
 
 
 @pytest.mark.update_product
@@ -63,31 +81,6 @@ async def test_update_product_success_payload(
     assert parsed.stock == update_product_payload["stock"]
     assert parsed.is_active == product.is_active
     assert parsed.created_at == product.created_at
-
-
-@pytest.mark.update_product
-async def test_update_product_response_contract(
-        admin_client: AsyncClient,
-        products: list[ProductModel],
-        update_product_payload: dict[str, Any],
-        api_path
-):
-    product = products[0]
-
-    parsed = await patch_product_and_parse(
-        client=admin_client,
-        product_id=product.id,
-        payload=update_product_payload,
-        api_path=api_path
-    )
-    assert isinstance(parsed.id, int)
-    assert isinstance(parsed.category_id, int)
-    assert isinstance(parsed.name, str)
-    assert isinstance(parsed.description, str)
-    assert isinstance(parsed.price, Decimal)
-    assert isinstance(parsed.stock, int)
-    assert isinstance(parsed.is_active, bool)
-    assert isinstance(parsed.created_at, datetime)
 
 
 @pytest.mark.update_product

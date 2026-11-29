@@ -2,6 +2,8 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 from shopapi.models import ProductModel
+
+
 @pytest.mark.asyncio
 async def test_isolation_sanity_1(
         admin_client: AsyncClient,

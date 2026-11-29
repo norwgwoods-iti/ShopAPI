@@ -4,7 +4,6 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 import allure
 
-from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -26,22 +25,10 @@ async def test_get_products_response_contract(
 ):
     parsed = await get_list_product_parsed(
         client=auth_client,
-        api_path=api_path
+        api_path=api_path,
+        schema=StrictProductListResponse
     )
-    assert isinstance(parsed.total, int)
-    assert isinstance(parsed.page, int)
-    assert isinstance(parsed.page_size, int)
-    assert isinstance(parsed.items, list)
-
-    for item in parsed.items:
-        assert isinstance(item.id, int)
-        assert isinstance(item.category_id, int)
-        assert isinstance(item.name, str)
-        assert isinstance(item.description, str | None)
-        assert isinstance(item.price, Decimal)
-        assert isinstance(item.stock, int)
-        assert isinstance(item.is_active, bool)
-        assert isinstance(item.created_at, datetime)
+    assert len(parsed.items) > 0
 
 
 @pytest.mark.get_products
@@ -87,14 +74,15 @@ async def test_get_one_product_success(
     assert parsed.page_size == 20
     assert len(parsed.items) == parsed.total
 
-    for item in parsed.items:
-        assert item.id == product.id
-        assert item.category_id == product.category_id
-        assert item.name == product.name
-        assert item.description == product.description
-        assert Decimal(item.price) == Decimal(product.price)
-        assert item.stock == product.stock
-        assert item.is_active == product.is_active
+    item = parsed.items[0]
+
+    assert item.id == product.id
+    assert item.category_id == product.category_id
+    assert item.name == product.name
+    assert item.description == product.description
+    assert item.price == product.price
+    assert item.stock == product.stock
+    assert item.is_active == product.is_active
 
 
 @pytest.mark.get_products

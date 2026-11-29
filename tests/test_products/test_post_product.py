@@ -14,6 +14,7 @@ from tests.conftest import db_session
 from shopapi.models import ProductModel
 from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail, parse_response_schema
 from tests.helpers.products import post_product_parsed, get_product_parsed
+from tests.schemas import StrictProductResponse
 
 
 @pytest.mark.post_product
@@ -22,19 +23,12 @@ async def test_post_product_response_contract(
         post_product_payload: dict[str, Any],
         api_path
 ):
-    parsed = await post_product_parsed(
+    await post_product_parsed(
         client=admin_client,
         api_path=api_path,
-        payload=post_product_payload
+        payload=post_product_payload,
+        schema=StrictProductResponse
     )
-    assert isinstance(parsed.id, int)
-    assert isinstance(parsed.category_id, int)
-    assert isinstance(parsed.name, str)
-    assert isinstance(parsed.description, str)
-    assert isinstance(parsed.price, Decimal)
-    assert isinstance(parsed.stock, int)
-    assert isinstance(parsed.is_active, bool)
-    assert isinstance(parsed.created_at, datetime)
 
 
 @pytest.mark.post_product

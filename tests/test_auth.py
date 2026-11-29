@@ -1,10 +1,8 @@
-from typing import Any
-from uuid import uuid4
-
 import pytest
 import jwt
 from httpx import AsyncClient
 
+from typing import Any
 from datetime import datetime, timedelta, timezone
 
 from shopapi.core.config import settings
@@ -22,8 +20,8 @@ async def _parsed_user_register_success(
         json=payload,
     )
     parsed = parse_response_schema(
-        response = response,
-        schema = AuthResponseSchema,
+        response=response,
+        schema=AuthResponseSchema,
         expected_status_code = 201
     )
     assert parsed.email == payload["email"]

@@ -14,6 +14,20 @@ from tests.utils.parsing import parse_response_schema
 
 
 @pytest.mark.get_product_id
+async def test_get_product_response_contract(
+        auth_client: AsyncClient,
+        product: ProductModel,
+        api_path
+):
+    await get_product_parsed(
+        client = auth_client,
+        api_path = api_path,
+        product_id = product.id,
+        schema=StrictProductResponse,
+    )
+
+
+@pytest.mark.get_product_id
 async def test_get_product_success_id(
         auth_client: AsyncClient,
         product: ProductModel,
@@ -32,27 +46,6 @@ async def test_get_product_success_id(
     assert parsed.is_active == product.is_active
     assert parsed.price == Decimal(str(product.price))
     assert parsed.created_at == product.created_at
-
-
-@pytest.mark.get_product_id
-async def test_get_product_response_contract(
-        auth_client: AsyncClient,
-        product: ProductModel,
-        api_path
-):
-    parsed = await get_product_parsed(
-        client = auth_client,
-        api_path = api_path,
-        product_id = product.id
-    )
-    assert isinstance(parsed.id, int)
-    assert isinstance(parsed.category_id, int)
-    assert isinstance(parsed.name, str)
-    assert isinstance(parsed.description, str)
-    assert isinstance(parsed.price, Decimal)
-    assert isinstance(parsed.stock, int)
-    assert isinstance(parsed.is_active, bool)
-    assert isinstance(parsed.created_at, datetime)
 
 
 @pytest.mark.get_product_id

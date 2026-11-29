@@ -8,10 +8,11 @@ from shopapi.schemas.cart import CartListResponseSchema
 from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail
 from tests.utils.parsing import parse_response_schema
 from tests.helpers.cart import add_product_to_cart_parsed
+from tests.schemas import StrictCartListResponse
 
 
 @pytest.mark.post_cart
-async def test_post_cart_response_types_contract(
+async def test_post_cart_response_contract(
         auth_client: AsyncClient,
         product,
         post_cart_payload: dict[str, Any],
@@ -20,16 +21,10 @@ async def test_post_cart_response_types_contract(
     parsed = await add_product_to_cart_parsed(
         client=auth_client,
         payload=post_cart_payload,
-        api_path=api_path
+        api_path=api_path,
+        schema=StrictCartListResponse
     )
-    assert isinstance(parsed.total_amount, Decimal)
-    for item in parsed.items:
-        assert isinstance(item.id, int)
-        assert isinstance(item.product_id, int)
-        assert isinstance(item.name, str)
-        assert isinstance(item.unit_price, Decimal)
-        assert isinstance(item.quantity, int)
-        assert isinstance(item.subtotal, Decimal)
+    assert len(parsed.items) > 0
 
 
 @pytest.mark.post_cart
