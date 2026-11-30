@@ -140,7 +140,7 @@ def admin_credentials():
 @pytest_asyncio.fixture
 async def user(
         db_session: AsyncSession,
-        user_credentials: dict[str, str]
+        user_credentials: dict[str, str],
 ):
     user = UserModel(
         email=user_credentials["email"],
@@ -170,9 +170,8 @@ async def admin(
 """ Create user and GET token """
 @pytest_asyncio.fixture
 async def auth_client(
-        db_session,
         app_override,
-        user: BaseModel,
+        user: UserModel, # noqa: ARG001
         user_credentials: dict[str, str],
         api_path
 ):
@@ -198,7 +197,6 @@ async def auth_client(
 """ Create admin and GET token """
 @pytest_asyncio.fixture()
 async def admin_client(
-        db_session,
         app_override,
         admin: BaseModel,
         admin_credentials: dict[str, str],
@@ -270,13 +268,15 @@ async def post_product_payload(category: CategoryModel):
 @pytest_asyncio.fixture()
 async def cart_with_one_product(
         auth_client: AsyncClient,
-        product,
-        db_session,
-        post_cart_payload
+        product: ProductModel,
+        db_session: AsyncSession,
+        post_cart_payload: dict[str, str],
+        user_credentials: dict[str, str],
 ):
     user = (
         await db_session.execute(
             select(UserModel)
+            .where(UserModel.email == user_credentials["email"])
         )
     ).scalar_one_or_none()
     assert user is not None, "User not found"
@@ -293,13 +293,15 @@ async def cart_with_one_product(
 @pytest_asyncio.fixture()
 async def cart_with_many_products(
         auth_client: AsyncClient,
-        products,
-        post_cart_payload,
-        db_session
+        products: list[ProductModel],
+        post_cart_payload: dict[str, str],
+        db_session: AsyncSession,
+        user_credentials: dict[str, str],
 ):
     user = (
         await db_session.execute(
             select(UserModel)
+            .where(UserModel.email == user_credentials["email"])
         )
     ).scalar_one_or_none()
     assert user is not None, "User not found"
@@ -313,4 +315,3 @@ async def cart_with_many_products(
     db_session.add_all(cart)
     await db_session.flush()
     return cart
-
