@@ -5,44 +5,50 @@ from httpx import AsyncClient
 from typing import Any
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from shopapi.core.config import settings
-from shopapi.schemas.auth import AuthResponseSchema
+from shopapi.models import UserModel
 from tests.utils.parsing import assert_exception_error_detail, parse_response_schema, assert_validation_error_detail
+from tests.helpers.auth import register_user_parsed, register_login_user_parsed
+from tests.schemas import StrictAuthResponse, StrictTokenResponse
 
 
-async def _parsed_user_register_success(
+@pytest.mark.auth
+async def test_register_response_contract(
         client: AsyncClient,
         api_path,
-        payload: dict [str, Any],
+        user_credentials,
 ):
-    response = await client.post(
-        url=api_path("register"),
-        json=payload,
+    await register_user_parsed(
+        client=client,
+        api_path=api_path,
+        payload=user_credentials,
+        schema=StrictAuthResponse,
     )
-    parsed = parse_response_schema(
-        response=response,
-        schema=AuthResponseSchema,
-        expected_status_code = 201
-    )
-    assert parsed.email == payload["email"]
-
-    assert "password_hash" not in parsed
-    assert "created_at" not in parsed
-
-    return parsed
 
 
 @pytest.mark.auth
 async def test_register_user_success(
         client: AsyncClient,
         api_path,
-        user_credentials,
+        user_credentials: dict[str, Any],
+        db_session: AsyncSession,
 ):
-    await _parsed_user_register_success(
+    await register_user_parsed(
         client=client,
         api_path=api_path,
         payload=user_credentials
     )
+    user = (
+        await db_session.execute(
+            select(UserModel)
+        )
+    ).scalar_one_or_none()
+    assert user is not None, "User not found"
+    assert user.role == "user"
+    assert user.password_hash != user_credentials["password"]
 
 
 @pytest.mark.auth
@@ -52,7 +58,7 @@ async def test_register_duplicate_email(
         api_path,
         user_credentials: dict [str, Any],
 ):
-    await _parsed_user_register_success(
+    await register_user_parsed(
         client=client,
         api_path=api_path,
         payload=user_credentials
@@ -91,30 +97,17 @@ async def test_register_invalid_email(
 
 
 @pytest.mark.auth
-async def test_authenticate_user_success(
+async def test_authenticate_response_contract(
         client: AsyncClient,
         api_path,
         user_credentials: dict [str, Any],
 ):
-    parsed_user_register = await _parsed_user_register_success(
+    await register_login_user_parsed(
         client=client,
         api_path=api_path,
-        payload=user_credentials
+        payload=user_credentials,
+        schema=StrictTokenResponse,
     )
-    response_login = await client.post(
-        url=api_path("login"),
-        data={
-            "username": user_credentials["email"],
-            "password": user_credentials["password"],
-        }
-    )
-    assert response_login.headers["Content-Type"].startswith("application/json")
-    assert response_login.status_code == 200
-
-    data_login = response_login.json()
-
-    assert "access_token" in data_login
-    assert data_login["token_type"] == "bearer"
 
 
 @pytest.mark.auth
@@ -124,7 +117,7 @@ async def test_authenticate_user_invalid_password(
         api_path,
         user_credentials: dict [str, Any],
 ):
-    parsed_user_register = await _parsed_user_register_success(
+    parsed_user_register = await register_user_parsed(
         client=client,
         api_path=api_path,
         payload=user_credentials
@@ -215,7 +208,7 @@ async def test_auth_me_success(
         api_path,
         user_credentials: dict[str, Any],
 ):
-    await _parsed_user_register_success(
+    await register_user_parsed(
         client=client,
         api_path=api_path,
         payload=user_credentials
