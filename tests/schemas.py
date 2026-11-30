@@ -1,5 +1,6 @@
 from pydantic import ConfigDict
 
+from shopapi.schemas.auth import AuthResponseSchema, TokenResponseSchema
 from shopapi.schemas.cart import CartItemResponseSchema, CartListResponseSchema
 from shopapi.schemas.product import ProductResponseSchema, ProductListResponseSchema, ProductStatusUpdateResponseSchema
 
@@ -22,4 +23,11 @@ class StrictCartListResponse(CartListResponseSchema):
 
 
 class StrictProductStatusUpdateResponse(ProductStatusUpdateResponseSchema):
+    model_config = ConfigDict(from_attributes=True, extra='forbid')
+
+
+class StrictAuthResponse(AuthResponseSchema):
+    model_config = ConfigDict(from_attributes=True, extra='forbid')
+
+class StrictTokenResponse(TokenResponseSchema):
     model_config = ConfigDict(from_attributes=True, extra='forbid')

@@ -1,6 +1,7 @@
 from typing import Any
 
 from httpx import AsyncClient
+from pydantic import BaseModel
 
 from shopapi.schemas.cart import CartListResponseSchema
 from tests.utils.parsing import parse_response_schema
@@ -10,6 +11,7 @@ async def get_cart_parsed(
         client: AsyncClient,
         api_path,
         *,
+        schema: type[BaseModel] = CartListResponseSchema,
         status_code: int = 200
 ):
     response = await client.get(
@@ -17,7 +19,7 @@ async def get_cart_parsed(
     )
     parsed = parse_response_schema(
         response=response,
-        schema=CartListResponseSchema,
+        schema=schema,
         expected_status_code=status_code
     )
     return parsed
@@ -28,6 +30,7 @@ async def add_product_to_cart_parsed(
         payload: dict[str, Any],
         api_path,
         *,
+        schema: type[BaseModel] = CartListResponseSchema,
         status_code: int = 201
 ):
     response = await client.post(
@@ -36,7 +39,7 @@ async def add_product_to_cart_parsed(
     )
     parsed = parse_response_schema(
         response=response,
-        schema=CartListResponseSchema,
+        schema=schema,
         expected_status_code=status_code,
     )
     return parsed

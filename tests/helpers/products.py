@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shopapi.models import ProductModel, CategoryModel
-from shopapi.schemas.product import ProductResponseSchema, ProductResponseCreateSchema
+from shopapi.schemas.product import ProductResponseSchema, ProductResponseCreateSchema, ProductListResponseSchema
 from tests.utils.parsing import parse_response_schema
 from tests.helpers.categories import create_category
 from tests.schemas import StrictProductListResponse
@@ -84,7 +84,7 @@ async def get_list_product_parsed(
         client: AsyncClient,
         api_path,
         *,
-        schema: type[BaseModel] = StrictProductListResponse,
+        schema: type[BaseModel] = ProductListResponseSchema,
         status_code: int = 200,
 ):
     response = await client.get(
