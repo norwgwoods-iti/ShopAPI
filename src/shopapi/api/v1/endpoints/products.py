@@ -1,21 +1,25 @@
 from fastapi import HTTPException, APIRouter, Query, status
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from typing import Literal
 from decimal import Decimal
 
-from shopapi.core.dependencies import CurrentUserDep, CurrentAdminDep
-from shopapi.core.dependencies import SessionDep
+from shopapi.core.dependencies import CurrentUserDep, CurrentAdminDep, PaginationDep, SessionDep
+from shopapi.db.pagination import paginate_scalars
 from shopapi.models import CategoryModel
 from shopapi.models.product import ProductModel
-from shopapi.schemas.product import (ProductResponseSchema, ProductListResponseSchema, ProductCreateSchema,
+from shopapi.schemas.pagination import PaginationResponse
+from shopapi.schemas.product import (ProductResponseSchema, ProductCreateSchema,
                                      ProductUpdateSchema, ProductStatusUpdateResponseSchema, ProductStatusUpdateSchema)
+
+
 
 router = APIRouter(
     prefix="/products",
     tags=["Products"],
 )
+
 
 @router.get(
     path="/{product_id}",
@@ -36,21 +40,19 @@ async def get_product(
                 "message": f"Product with id='{product_id}' not found",
             }
         )
-
     return product
 
 
 @router.get(
     path="/",
     name="get_products_list",
-    response_model=ProductListResponseSchema
+    response_model=PaginationResponse[ProductResponseSchema],
 )
 async def get_products(
         session: SessionDep,
         current_user: CurrentUserDep,
+        pagination: PaginationDep,
         category_id: int | None = Query(default=None, ge=1),
-        page: int = Query(default=1, ge=1),
-        page_size: int = Query(default=20, ge=1, le=100),
         min_price: Decimal | None = Query(default=None, ge=0),
         max_price: Decimal | None = Query(default=None, ge=0),
         search: str | None = Query(default=None, min_length=1, max_length=100),
@@ -98,22 +100,16 @@ async def get_products(
     else:
         query = query.order_by(sort_column.desc(), ProductModel.id.desc())
 
-
-    count_query = select(func.count()).select_from(
-        query.order_by(None).subquery()
+    items, total = await paginate_scalars(
+        session=session,
+        query=query,
+        pagination=pagination,
     )
-    total = await session.scalar(count_query)
 
-    offset = (page - 1) * page_size
-    query = query.offset(offset).limit(page_size)
-
-    result = await session.scalars(query)
-    items = result.all()
-
-    return ProductListResponseSchema(
-        total=total or 0,
-        page=page,
-        page_size=page_size,
+    return PaginationResponse[ProductResponseSchema](
+        total=total,
+        page=pagination.page,
+        page_size=pagination.page_size,
         items=items,
     )
 

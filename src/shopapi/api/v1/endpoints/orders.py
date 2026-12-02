@@ -241,25 +241,3 @@ async def get_order(
             }
         )
     return order
-
-
-
-
-"""
-{
-    "id": 2,
-    "status": "pending",
-    "total_amount": "900.50",
-    "created_at": "2026-12-01T23:08:43.378344+03:00",
-    "order_items": [
-      {
-        "id": 6,
-        "product_id": 5,
-        "product_name": "Cкрыть",
-        "quantity": 1,
-        "unit_price": "900.50",
-        "subtotal": "900.50"
-      }
-    ]
-  },
-"""
