@@ -1,6 +1,19 @@
+from datetime import datetime, date, time
 from decimal import Decimal
+from typing import Literal, Any
 
-from shopapi.models import CartModel, ProductModel
+from fastapi import HTTPException, status
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from shopapi.core.dependencies import PaginationParams
+from shopapi.db.pagination import paginate_scalars
+from shopapi.models import CartModel, ProductModel, OrderModel, OrderItemModel
+from shopapi.models.enums import OrderStatus
+from shopapi.schemas.order import OrderItemResponseSchema
+from shopapi.schemas.pagination import PaginationResponse
 
 
 def calculate_total_amount(
@@ -15,3 +28,133 @@ def calculate_total_amount(
         start=Decimal("0.00"),
     )
     return total_amount
+
+
+def get_order_item_response(
+        order: OrderModel,
+        item: OrderItemModel,
+) -> OrderItemResponseSchema:
+    return OrderItemResponseSchema(
+        id=order.id,
+        product_id=item.product_id,
+        product_name=item.product_name,
+        quantity=item.quantity,
+        unit_price=item.unit_price,
+        subtotal=item.subtotal,
+    )
+
+
+async def list_orders_paginated(
+        *,
+        session: AsyncSession,
+        pagination: PaginationParams,
+        schema: type[BaseModel],
+        user_id: int | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        search: str | None,
+        order_status: OrderStatus | None = None,
+        sort_by: Literal["status", "total_amount", "created_at"] = "created_at",
+        order: Literal["desc", "asc"] = "desc",
+) -> PaginationResponse[Any]:
+
+    query = (
+        select(OrderModel)
+        .options(selectinload(OrderModel.order_items)
+                 .selectinload(OrderModel.user))
+    )
+    if user_id is not None:
+        query = query.where(
+            OrderModel.user_id == user_id
+        )
+    if date_from is not None:
+        start_date = datetime.combine(date_from, time.min)
+        query = query.where(
+            OrderModel.created_at >= start_date
+        )
+    if date_to is not None:
+        end_date = datetime.combine(date_to, time.max)
+        query = query.where(
+            OrderModel.created_at <= end_date
+        )
+    if search is not None:
+        normalized = search.strip()
+        if normalized:
+            query = query.where(
+                OrderModel.order_items.any(
+                    OrderItemModel.product_name.ilike(f"%{normalized}%")
+                )
+            )
+    if order_status is not None:
+        query = query.where(
+            OrderModel.status == order_status
+        )
+    sort_column = {
+        "status": OrderModel.status,
+        "total_amount": OrderModel.total_amount,
+        "created_at": OrderModel.created_at,
+    }[sort_by]
+
+    if order == "asc":
+        query = query.order_by(sort_column.asc(), OrderModel.created_at.asc())
+    else:
+        query = query.order_by(sort_column.desc(), OrderModel.created_at.desc())
+
+    items, total = await paginate_scalars(
+        session=session,
+        query=query,
+        pagination=pagination,
+    )
+
+    return PaginationResponse[schema](
+        total=total,
+        page=pagination.page,
+        page_size=pagination.page_size,
+        items=items,
+    )
+
+
+ALLOWED_TRANSITIONS = {
+        OrderStatus.PENDING: {OrderStatus.CONFIRMED},
+        OrderStatus.CONFIRMED: {OrderStatus.SHIPPED},
+        OrderStatus.SHIPPED: {OrderStatus.DELIVERED},
+    }
+
+CANCELLED_TRANSITIONS = {
+        OrderStatus.PENDING: {OrderStatus.CANCELLED},
+        OrderStatus.CONFIRMED: {OrderStatus.CANCELLED},
+    }
+
+def get_order_sequence_transitions(
+        order,
+        form_data ,
+):
+    # if order.status == form_data.status:
+    #     return order
+
+    if form_data.status in ALLOWED_TRANSITIONS.get(order.status, set()):
+        return order
+
+    if form_data.status in CANCELLED_TRANSITIONS.get(order.status, set()):
+        items = order.order_items
+        for item in items:
+            item.product.stock += item.quantity
+        return order
+
+
+    error_message = {
+        OrderStatus.DELIVERED: f"Order with id='{order.id}' already delivered ",
+        OrderStatus.CANCELLED: f"Order with id='{order.id}' was cancelled",
+        OrderStatus.SHIPPED: f"Order with id='{order.id}' was shipped",
+    }
+    message = error_message.get(
+        order.status,
+        f"Order with id='{order.id}' cannot transition to '{form_data.status}'",
+    )
+
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={
+            "message": message,
+        }
+    )
