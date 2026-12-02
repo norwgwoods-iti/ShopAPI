@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Response, status, Query
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -131,15 +131,17 @@ async def get_cart(
 async def update_cart_item(
         session: SessionDep,
         current_user: CurrentUserDep,
-        item_id: int,
         form_data: CartItemUpdateSchema,
+        item_id: int,
 ):
-    result = await session.execute(
-        select(CartModel, ProductModel)
-        .join(ProductModel, ProductModel.id == CartModel.product_id)
-        .where(
-            CartModel.user_id == current_user.id,
-            CartModel.id == item_id,
+    result = (
+        await session.execute(
+            select(CartModel, ProductModel)
+            .join(ProductModel, ProductModel.id == CartModel.product_id)
+            .where(
+                CartModel.user_id == current_user.id,
+                CartModel.id == item_id,
+            )
         )
     )
     row = result.one_or_none()
