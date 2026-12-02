@@ -13,18 +13,22 @@ class CartModel(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+
     user_id: Mapped[int] = mapped_column(
         ForeignKey('users.id', ondelete="CASCADE"),
         nullable=False
     )
+
     product_id: Mapped[int] = mapped_column(
         ForeignKey('products.id', ondelete="RESTRICT"), # RESTRICT не позводит удалить товар, если он в чей-то корзине
         nullable=False
     )
+
     quantity: Mapped[int] = mapped_column(
         nullable=False,
         default=1,
     )
+
 
     user: Mapped["UserModel"] = relationship(
         back_populates='cart_items'
