@@ -13,6 +13,7 @@ from shopapi.schemas.product import ProductResponseSchema, ProductResponseCreate
 from tests.utils.parsing import parse_response_schema
 from tests.helpers.categories import create_category
 from tests.schemas import StrictProductListResponse
+from tests.utils.payloads import make_product_payload
 
 
 @dataclass
@@ -22,24 +23,50 @@ class ProductSpec:
     price: Decimal
 
 
+# async def create_product(
+#     db_session: AsyncSession,
+#     *,
+#     category: CategoryModel,
+#     name: str = "Test product",
+#     price: Decimal | str = "1000.00",
+#     description: str = "Product for testing",
+#     stock: int = 30,
+#     is_active: bool = True,
+# ) -> ProductModel:
+#     product = ProductModel(
+#         category_id=category.id,
+#         name=name,
+#         description=description,
+#         price=Decimal(price),
+#         stock=stock,
+#         is_active=is_active,
+#     )
+#     db_session.add(product)
+#     await db_session.flush()
+#     return product
+
+
 async def create_product(
     db_session: AsyncSession,
     *,
     category: CategoryModel,
     name: str = "Test product",
-    price: Decimal | str = "100.00",
+    price: Decimal | str = "1000.00",
     description: str = "Product for testing",
-    stock: int = 10,
+    stock: int = 30,
     is_active: bool = True,
 ) -> ProductModel:
-    product = ProductModel(
+    payload = make_product_payload(
         category_id=category.id,
         name=name,
         description=description,
-        price=Decimal(price),
+        price=price,
         stock=stock,
         is_active=is_active,
     )
+    payload["price"] = Decimal(payload["price"])
+
+    product = ProductModel(**payload)
     db_session.add(product)
     await db_session.flush()
     return product
@@ -135,7 +162,6 @@ async def post_product_parsed(
         expected_status_code=status_code
     )
     return parsed
-
 
 
 async def patch_product_and_parse(

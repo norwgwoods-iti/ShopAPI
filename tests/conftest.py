@@ -259,7 +259,7 @@ def post_cart_payload(product: ProductModel):
 
 
 @pytest.fixture
-async def post_product_payload(category: CategoryModel):
+def post_product_payload(category: CategoryModel):
     return make_product_payload(
         category_id=category.id
     )
