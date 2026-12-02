@@ -86,18 +86,14 @@ async def test_get_cart_success_payload(
         api_path,
         cart_with_one_product: CartModel,
 ):
-    # parsed = await get_cart_parsed(
-    #     client=auth_client,
-    #     api_path=api_path
-    # )
-    # for item in parsed.items:
-    #     assert item.product_id == product.id
-    #     assert item.quantity == post_cart_payload["quantity"]
-    response = await auth_client.get(
-        url=(api_path("get_cart"))
+    parsed = await get_cart_parsed(
+        client=auth_client,
+        api_path=api_path
     )
-    print(response.status_code)
-    print(response.json())
+    for item in parsed.items:
+        assert item.product_id == product.id
+        assert item.quantity == post_cart_payload["quantity"]
+
 
 @pytest.mark.get_cart
 async def test_get_cart_empty(
