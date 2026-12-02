@@ -1,14 +1,16 @@
-from typing import Annotated
+from datetime import datetime
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException, Depends, Query
 from fastapi.security import OAuth2PasswordBearer
 from starlette import status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Annotated, Literal
+from pydantic import BaseModel
 
 from shopapi.db.session import get_session
-from shopapi.models.enums import UserRole
+from shopapi.models.enums import UserRole, OrderStatus
 from shopapi.models.user import UserModel
 from shopapi.core.config import settings
 
@@ -45,7 +47,6 @@ async def get_current_user(
         raise credentials_exception
     return user
 
-
 CurrentUserDep = Annotated[UserModel, Depends(get_current_user)]
 
 
@@ -61,5 +62,50 @@ async def get_current_admin(
         )
     return current_user
 
-
 CurrentAdminDep = Annotated[UserModel, Depends(get_current_admin)]
+
+
+class PaginationParams(BaseModel):
+    page: int = Query(
+        default=1,
+        ge=1,
+        description="Page number"
+    )
+    page_size: int = Query(
+        default=20,
+        ge=1,
+        le=100,
+        description="Page size"
+    )
+
+    @property
+    def offset(self) -> int:
+        return (self.page - 1) * self.page_size
+
+PaginationDep = Annotated[PaginationParams, Depends()]
+
+
+class OrderFilterParams(BaseModel):
+    search: str | None = Query(
+        default=None,
+        min_length=1,
+        max_length=100
+    )
+
+    order_status: OrderStatus | None = Query(
+        default=None,
+        alias="status"
+    )
+
+    date_from: datetime | None = Query(
+        default=None,
+    )
+    date_to: datetime | None = Query(
+        default=None,
+    )
+
+    sort_by: Literal["status", "total_amount", "created_at"] = "created_at"
+
+    order: Literal["desc", "asc"] = "desc"
+
+OrderFilterDep = Annotated[OrderFilterParams, Depends()]
