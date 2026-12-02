@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+from shopapi.models import CategoryModel
+
 
 def make_cart_payload(
         *,
@@ -12,20 +14,30 @@ def make_cart_payload(
     }
 
 
+def make_update_cart_item_payload(
+        quantity: int = 3,
+) -> dict:
+    return {
+        "quantity": quantity,
+    }
+
+
 def make_product_payload(
         *,
-        name: str = "Футболка",
-        description: str = "Черная футболка с принтом",
+        name: str = "Test product",
+        description: str = "Product for testing",
         category_id: int,
         price: str | Decimal = "1000.00",
-        stock: int = 100,
+        stock: int = 30,
+        is_active: bool = True,
 ) -> dict:
     return {
         "name": name,
         "description": description,
         "category_id": category_id,
-        "price": price,
+        "price": str(price),
         "stock": stock,
+        "is_active": is_active
     }
 
 
