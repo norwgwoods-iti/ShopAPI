@@ -14,7 +14,7 @@ from tests.schemas import StrictProductStatusUpdateResponse
 async def test_update_status_product_response_contract(
         admin_client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     payload = {
         "is_active": False,
@@ -23,7 +23,7 @@ async def test_update_status_product_response_contract(
         url=api_path("patch_product_item_status", product_id=product.id),
         json=payload,
     )
-    parsed = parse_response_schema(
+    parse_response_schema(
         response=response_patch,
         schema=StrictProductStatusUpdateResponse,
         expected_status_code=200
@@ -34,7 +34,7 @@ async def test_update_status_product_response_contract(
 async def test_update_status_product_false(
         admin_client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     assert product.is_active is True
     payload = {
@@ -102,7 +102,7 @@ async def test_update_status_product_invalid_payload(
         admin_client: AsyncClient,
         product: ProductModel,
         check_values: str | int,
-        api_path
+        api_path,
 ):
     payload = {
         "is_active": check_values,
@@ -123,7 +123,7 @@ async def test_update_status_product_invalid_payload(
 async def test_update_status_product_no_body(
         admin_client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     response = await admin_client.patch(
         url=api_path("patch_product_item_status", product_id=product.id),
@@ -153,7 +153,7 @@ async def test_update_status_invalid_types_product_id(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        product_id: Any
+        product_id: Any,
 ):
     response = await admin_client.patch(
         url=api_path("patch_product_item_status", product_id=product_id),
@@ -175,7 +175,7 @@ async def test_update_status_unauthorize(
         client: AsyncClient,
         product: ProductModel,
         api_path,
-        db_session: AsyncSession
+        db_session: AsyncSession,
 ):
     setattr(product, "is_active", False)
     await db_session.commit()

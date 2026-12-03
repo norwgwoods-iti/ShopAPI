@@ -1,7 +1,6 @@
-from typing import Any
+from typing import Any, Callable
 
 import pytest
-from datetime import datetime
 from decimal import Decimal
 from httpx import AsyncClient
 
@@ -17,7 +16,7 @@ from tests.utils.parsing import parse_response_schema
 async def test_get_product_response_contract(
         auth_client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     await get_product_parsed(
         client = auth_client,
@@ -52,7 +51,7 @@ async def test_get_product_success_id(
 async def test_get_product_price_keeps_two_decimals(
         auth_client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     parsed = await get_product_parsed(
         client = auth_client,
@@ -66,7 +65,7 @@ async def test_get_product_price_keeps_two_decimals(
 async def test_get_product_datetime_is_aware(
         auth_client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     parsed = await get_product_parsed(
         client = auth_client,
@@ -81,7 +80,7 @@ async def test_get_product_datetime_is_aware(
 async def test_get_product_incorrect_id(
         auth_client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     product_id = 9999999
 
@@ -112,7 +111,7 @@ async def test_get_product_invalid_types_id(
         admin_client: AsyncClient,
         product: ProductModel,
         product_id: Any,
-        api_path
+        api_path,
 ):
     response = await admin_client.get(
         url=api_path("get_product_item", product_id=product_id),
@@ -129,7 +128,7 @@ async def test_get_product_invalid_types_id(
 async def test_get_product_unauthorized(
         client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     response = await client.get(
         url=api_path("get_product_item", product_id=product.id),
@@ -146,7 +145,7 @@ async def test_get_product_unauthorized(
 async def test_get_product_invalid_token(
         auth_client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_product_item", product_id=product.id),
@@ -165,7 +164,7 @@ async def test_get_product_invalid_token(
 async def test_get_product_admin_token(
         admin_client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     response = await admin_client.get(
         url=api_path("get_product_item", product_id=product.id),

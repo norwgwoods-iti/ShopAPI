@@ -132,7 +132,7 @@ async def test_post_products_name_and_desc_non_alphabetic_chars(
         admin_client: AsyncClient,
         post_product_payload: dict[str, Any],
         api_path,
-        field_name: str,
+        field_name: Literal["name", "description"],
         field_values: str
 ):
     payload = {
@@ -162,7 +162,7 @@ async def test_post_products_name_and_desc_numeric_values(
         admin_client: AsyncClient,
         post_product_payload: dict[str, Any],
         api_path,
-        field_name: str,
+        field_name: Literal["name", "description"],
         field_value: int | float
 ):
     payload = {
@@ -201,7 +201,6 @@ async def test_post_product_string_fields_invalid_types(
         api_path,
         field_name: Literal["name", "description"],
         field_values: Any,
-
 ):
     payload = {
         **post_product_payload,
@@ -305,7 +304,7 @@ async def test_post_product_name_min_length(
         admin_client: AsyncClient,
         post_product_payload: dict[str, Any],
         api_path,
-        name_values: str
+        name_values: Literal["n", "na"]
 ):
     payload = {
         **post_product_payload,

@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import allure
 
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal, Callable
 
 from shopapi.models import ProductModel
 from tests.schemas import StrictProductListResponse
@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 async def test_get_products_response_contract(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     parsed = await get_list_product_parsed(
         client=auth_client,
@@ -35,7 +35,7 @@ async def test_get_products_response_contract(
 async def test_get_products_price_keeps_two_decimals(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path: Callable[[str], Any]
 ):
     parsed = await get_list_product_parsed(
         client=auth_client,
@@ -49,7 +49,7 @@ async def test_get_products_price_keeps_two_decimals(
 async def test_get_product_datetime_is_aware(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path: Callable[[str], Any]
 ):
     parsed = await get_list_product_parsed(
         client=auth_client,
@@ -62,8 +62,8 @@ async def test_get_product_datetime_is_aware(
 @pytest.mark.get_products
 async def test_get_one_product_success(
         auth_client: AsyncClient,
-        product,
-        api_path
+        product: ProductModel,
+        api_path: Callable[[str], Any]
 ):
     parsed = await get_list_product_parsed(
         client=auth_client,
@@ -89,7 +89,7 @@ async def test_get_one_product_success(
 async def test_get_products_success(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path: Callable[[str], Any]
 ):
     parsed = await get_list_product_parsed(
         client=auth_client,
@@ -116,9 +116,9 @@ async def test_get_products_success(
 async def test_check_get_hide_product(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        product,
+        product: ProductModel,
         db_session: AsyncSession,
-        api_path
+        api_path: Callable[[str], Any]
 ):
     setattr(product, "is_active", False)
     await db_session.commit()
@@ -136,8 +136,8 @@ async def test_check_get_hide_product(
 @pytest.mark.get_products
 async def test_get_products_filter_empty_page(
         auth_client: AsyncClient,
-        product,
-        api_path
+        product: ProductModel,
+        api_path: Callable[[str], Any]
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -162,7 +162,7 @@ async def test_get_products_filter_empty_page(
 async def test_get_products_filter_page_size(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path: Callable[[str], Any]
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -190,7 +190,7 @@ async def test_get_products_filter_page_size(
 async def test_get_products_filter_page_have_product(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path: Callable[[str], Any]
 ):
     query_params = {
         "page": 2,
@@ -377,7 +377,7 @@ async def test_get_products_filter_min_price(
 async def test_get_products_filter_max_price(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -409,7 +409,7 @@ async def test_get_products_filter_max_price(
 async def test_get_products_filter_min_max_price(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     query_params = {
         "min_price": 1500.00,
@@ -456,9 +456,11 @@ async def test_get_products_filter_min_max_price(
 )
 async def test_get_products_sorting(
         auth_client: AsyncClient,
-        products
-        , sort_by, order,
-api_path):
+        products: list[ProductModel],
+        sort_by: Literal["price", "name", "created_at"],
+        order: Literal["desc", "asc"],
+        api_path,
+):
     query_params = {
         "sort_by": sort_by,
         "order": order,
@@ -532,7 +534,7 @@ async def test_get_product_filter_field_category_page_psize_types(
         products: list[ProductModel],
         query_name:Any,
         query_value:Any,
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -566,9 +568,9 @@ async def test_get_product_filter_field_category_page_psize_types(
 async def test_get_products_filter_category_page_psize_under_min_value(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        query_name:str,
+        query_name: Literal["category_id", "page", "page_size"],
         query_value:int,
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -589,7 +591,7 @@ async def test_get_products_filter_category_page_psize_under_min_value(
 async def test_get_products_filter_incorrect_category_id(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -611,7 +613,7 @@ async def test_get_products_filter_incorrect_category_id(
 async def test_get_product_filter_page_size_max(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -637,8 +639,10 @@ async def test_get_product_filter_page_size_max(
 
 @pytest.mark.get_products
 @pytest.mark.negative
-async def test_get_product_filter_page_size_exceeds_max(auth_client,
-                                                        api_path):
+async def test_get_product_filter_page_size_exceeds_max(
+        auth_client: AsyncClient,
+        api_path,
+):
     response = await auth_client.get(
         url=api_path("get_products_list"),
         params={
@@ -675,9 +679,9 @@ async def test_get_product_filter_page_size_exceeds_max(auth_client,
 async def test_get_product_filter_field_min_max_price_types(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        query_name:Any,
-        query_value:Any,
-        api_path
+        query_name: Literal["min_price", "max_price"],
+        query_value: Any,
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -705,8 +709,8 @@ async def test_get_product_filter_field_min_max_price_types(
 async def test_get_products_filter_price_under_min_value(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        filter_price: str,
-        api_path
+        filter_price: Literal["min_price", "max_price"],
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -725,7 +729,7 @@ async def test_get_products_filter_price_under_min_value(
 @pytest.mark.negative
 async def test_get_product_filter_min_more_max_price(
         auth_client: AsyncClient,
-        api_path
+        api_path,
 ):
     query_params={
         "min_price": 3000.00,
@@ -746,7 +750,7 @@ async def test_get_product_filter_min_more_max_price(
 async def test_get_product_filter_min_equal_max_price(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     query_params={
         "min_price": 2000.00,
@@ -775,7 +779,7 @@ async def test_get_product_filter_min_equal_max_price(
 async def test_get_product_filter_min_price_min_value(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -808,7 +812,7 @@ async def test_get_product_filter_min_price_min_value(
 async def test_get_product_max_price_min_value(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -841,7 +845,7 @@ async def test_get_product_max_price_min_value(
 async def test_get_products_filter_search(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     name_product = products[1].name
     search_name = name_product.lower().lstrip('test ') # "product 2"
@@ -876,7 +880,7 @@ async def test_get_products_filter_search(
 async def test_get_products_filter_search_uppercase(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     name_product = products[1].name
     search_name = name_product.lower().lstrip('test ')  # "product 2"
@@ -904,7 +908,7 @@ async def test_get_products_filter_search_uppercase(
 async def test_get_products_filter_search_space_around(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     name_product = products[1].name
     search_name = name_product.lower().lstrip('test ')  # "product 2"
@@ -940,7 +944,7 @@ async def test_get_product_filter_search_invalid_types(
         auth_client: AsyncClient,
         products: list[ProductModel],
         search: Any,
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -960,7 +964,7 @@ async def test_get_product_filter_search_invalid_types(
 async def test_get_product_filter_search_min_value(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -992,7 +996,7 @@ async def test_get_product_filter_search_min_value(
 async def test_get_product_filter_search_max_value(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -1025,7 +1029,7 @@ async def test_get_product_filter_search_max_value(
 async def test_get_product_filter_search_exceeds_max_value(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -1057,7 +1061,7 @@ async def test_get_product_filter_sort_by_invalid_types(
         auth_client: AsyncClient,
         products: list[ProductModel],
         sort_by: Any,
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -1081,8 +1085,8 @@ async def test_get_product_filter_sort_by_invalid_types(
 async def test_get_product_filter_sort_by_same_price(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        order,
-        api_path
+        order: Literal["desc", "asc"],
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -1117,8 +1121,8 @@ async def test_get_product_filter_sort_by_same_price(
 async def test_get_product_filter_sort_by_same_name(
         auth_client: AsyncClient,
         products: list[ProductModel],
-        order,
-        api_path
+        order: Literal["desc", "asc"],
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -1165,7 +1169,7 @@ async def test_get_product_filter_order_invalid_types(
         auth_client: AsyncClient,
         products: list[ProductModel],
         order: Any,
-        api_path
+        api_path,
 ):
     response = await auth_client.get(
         url=api_path("get_products_list"),
@@ -1186,7 +1190,7 @@ async def test_get_product_filter_order_invalid_types(
 async def test_get_product_unauthorized(
         client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     response = await client.get(
         url=api_path("get_products_list"),
@@ -1203,7 +1207,7 @@ async def test_get_product_unauthorized(
 async def test_get_product_invalid_token(
         client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     response = await client.get(
         url=api_path("get_products_list"),
@@ -1222,7 +1226,7 @@ async def test_get_product_invalid_token(
 async def test_get_product_admin_token(
         admin_client: AsyncClient,
         products: list[ProductModel],
-        api_path
+        api_path,
 ):
     response = await admin_client.get(
         url=api_path("get_products_list"),

@@ -2,14 +2,15 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
+from shopapi.models import ProductModel
 from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail
 
 
 @pytest.mark.delete_product
 async def test_delete_product_success(
         admin_client: AsyncClient,
-        product,
-        api_path
+        product: ProductModel,
+        api_path,
 ):
     response_delete = await admin_client.delete(
         url=api_path("delete_product", product_id=product.id)
@@ -33,8 +34,8 @@ async def test_delete_product_success(
 @pytest.mark.negative
 async def test_delete_product_incorrect_id(
         admin_client: AsyncClient,
-        product,
-        api_path
+        product: ProductModel,
+        api_path,
 ):
     product_id = 999999
     response = await admin_client.delete(
@@ -62,9 +63,9 @@ async def test_delete_product_incorrect_id(
 )
 async def test_delete_product_id_invalid_types(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
         product_id: Any,
-        api_path
+        api_path,
 ):
     response = await admin_client.delete(
         url=api_path("delete_product", product_id=product_id)
@@ -81,8 +82,8 @@ async def test_delete_product_id_invalid_types(
 @pytest.mark.negative
 async def test_delete_product_unauthorized(
         client: AsyncClient,
-        product,
-        api_path
+        product: ProductModel,
+        api_path,
 ):
     response = await client.delete(
         url=api_path("delete_product", product_id=product.id)
@@ -98,8 +99,8 @@ async def test_delete_product_unauthorized(
 @pytest.mark.negative
 async def test_delete_product_invalid_token(
         admin_client: AsyncClient,
-        product,
-        api_path
+        product: ProductModel,
+        api_path,
 ):
     response = await admin_client.delete(
         url=api_path("delete_product", product_id=product.id),
@@ -118,8 +119,8 @@ async def test_delete_product_invalid_token(
 @pytest.mark.negative
 async def test_delete_product_user_token(
         auth_client: AsyncClient,
-        product,
-        api_path
+        product: ProductModel,
+        api_path,
 ):
     response = await auth_client.delete(
         url=api_path("delete_product", product_id=product.id),

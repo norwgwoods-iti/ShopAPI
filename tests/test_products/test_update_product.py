@@ -1,4 +1,3 @@
-from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -210,7 +209,7 @@ async def test_patch_products_name_and_desc_non_alphabetic_chars(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        field_name: str,
+        field_name: Literal["name", "description"],
         field_value: str
 ):
     payload = {
@@ -240,7 +239,7 @@ async def test_patch_products_name_and_desc_numeric_values(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        field_name: str,
+        field_name: Literal["name", "description"],
         field_value: int | float
 ):
     payload = {
@@ -514,7 +513,7 @@ async def test_patch_product_description_max_length(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        description_value
+        description_value: str,
 ):
     payload = {
         "description": description_value,
@@ -533,7 +532,7 @@ async def test_patch_product_description_max_length(
 async def test_patch_product_description_exceeds_max_length(
         admin_client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     payload = {
         "description": "d" * 3001,
@@ -556,7 +555,7 @@ async def test_patch_product_description_exceeds_max_length(
 async def test_patch_product_description_min_length(
         admin_client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     payload = {
         "description": "d",
@@ -582,7 +581,7 @@ async def test_patch_product_description_none(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        description_value: str | None
+        description_value: str | None,
 ):
     payload = {
         "description": description_value,
@@ -659,7 +658,7 @@ async def test_patch_product_category_id_invalid_types(
 async def test_patch_product_category_id_incorrect_value(
         admin_client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     payload = {
         "category_id": 99999
@@ -690,7 +689,7 @@ async def test_patch_product_category_id_under_min_value(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        category_id: int
+        category_id: int,
 ):
     payload = {
         "category_id": category_id
@@ -724,7 +723,7 @@ async def test_patch_product_price_success(
         admin_client: AsyncClient,
         product,
         api_path,
-        price: str | float | Decimal
+        price: str | float | Decimal,
 ):
     payload = {
         "price": price
@@ -750,7 +749,7 @@ async def test_patch_product_price_under_min_value(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        price: int
+        price: int,
 ):
     payload = {
         "price": price
@@ -783,7 +782,7 @@ async def test_patch_product_price_invalid_string_types(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        field_value: str
+        field_value: str,
 ):
     payload = {
         "price": field_value
@@ -815,7 +814,7 @@ async def test_patch_product_price_invalid_any_types(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        field_value: Any
+        field_value: Any,
 ):
     payload = {
         "price": field_value
@@ -872,7 +871,7 @@ async def test_patch_product_stock_invalid_types(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        stock: Any
+        stock: Any,
 ):
     payload = {
         "stock": stock
@@ -902,7 +901,7 @@ async def test_patch_product_stock_min_value(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        stock: int
+        stock: int,
 ):
     payload = {
         "stock": stock
@@ -957,7 +956,7 @@ async def test_update_product_invalid_types_product_id(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        product_id: Any
+        product_id: Any,
 ):
     response = await admin_client.patch(
         url=api_path(
@@ -1032,7 +1031,7 @@ async def test_update_product_invalid_token(
 async def test_update_product_user_token(
         auth_client: AsyncClient,
         product: ProductModel,
-        api_path
+        api_path,
 ):
     product = product
 
