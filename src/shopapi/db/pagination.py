@@ -19,7 +19,12 @@ async def paginate_scalars(
     )
     total = await session.scalar(count_query) or 0
 
-    pagination_query = query.offset(pagination.offset).limit(pagination.page_size)
-    items = list((await session.scalars(pagination_query)).all())
+    pagination_query = query.offset(
+        pagination.offset
+    ).limit(pagination.page_size)
+
+    items = list(
+        (await session.scalars(pagination_query)).all()
+    )
 
     return items, total
