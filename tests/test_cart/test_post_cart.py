@@ -3,7 +3,9 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from shopapi.models import ProductModel
 from shopapi.schemas.cart import CartListResponseSchema
 from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail
 from tests.utils.parsing import parse_response_schema
@@ -14,7 +16,7 @@ from tests.schemas import StrictCartListResponse
 @pytest.mark.post_cart
 async def test_post_cart_response_contract(
         auth_client: AsyncClient,
-        product,
+        product: ProductModel,
         post_cart_payload: dict[str, Any],
         api_path
 ):
@@ -30,7 +32,7 @@ async def test_post_cart_response_contract(
 @pytest.mark.post_cart
 async def test_post_cart_field_keeps_two_decimals(
         auth_client: AsyncClient,
-        product,
+        product: ProductModel,
         post_cart_payload: dict[str, Any],
         api_path
 ):
@@ -48,7 +50,7 @@ async def test_post_cart_field_keeps_two_decimals(
 @pytest.mark.post_cart
 async def test_post_cart_success_payload(
         auth_client: AsyncClient,
-        product,
+        product: ProductModel,
         post_cart_payload: dict[str, Any],
         api_path
 ):
@@ -66,7 +68,7 @@ async def test_post_cart_success_payload(
 @pytest.mark.negative
 async def test_post_cart_add_product_again(
         auth_client: AsyncClient,
-        product,
+        product: ProductModel,
         post_cart_payload: dict[str, Any],
         api_path
 ):
@@ -97,7 +99,7 @@ async def test_post_cart_add_product_again(
 @pytest.mark.negative
 async def test_post_cart_incorrect_id(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
         post_cart_payload: dict[str, Any],
         api_path
 ):
@@ -122,7 +124,7 @@ async def test_post_cart_incorrect_id(
 async def test_post_cart_quantity_exceeds_stock_product(
         admin_client: AsyncClient,
         post_cart_payload: dict[str, Any],
-        product,
+        product: ProductModel,
         api_path
 ):
     payload = {
@@ -144,9 +146,9 @@ async def test_post_cart_quantity_exceeds_stock_product(
 @pytest.mark.negative
 async def test_post_cart_product_hide(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
         post_cart_payload: dict[str, Any],
-        db_session,
+        db_session: AsyncSession,
         api_path
 ):
     setattr(product, "is_active", False)
@@ -194,7 +196,7 @@ async def test_post_cart_product_hide(
 )
 async def test_post_cart_field_invalid_types(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
         post_cart_payload,
         field_name: str,
         field_value: Any,
@@ -228,7 +230,7 @@ async def test_post_cart_field_invalid_types(
 )
 async def test_post_cart_field_under_min_value(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
         field_name: str,
         field_value: int,
         post_cart_payload: dict[str, Any],
@@ -254,7 +256,7 @@ async def test_post_cart_field_under_min_value(
 @pytest.mark.negative
 async def test_post_cart_unauthorized(
         client: AsyncClient,
-        products,
+        products: list[ProductModel],
         post_cart_payload: dict[str, Any],
         api_path
 ):
@@ -273,7 +275,7 @@ async def test_post_cart_unauthorized(
 @pytest.mark.negative
 async def test_post_cart_invalid_token(
         auth_client: AsyncClient,
-        products,
+        products: list[ProductModel],
         post_cart_payload: dict[str, Any],
         api_path
 ):
@@ -294,8 +296,8 @@ async def test_post_cart_invalid_token(
 @pytest.mark.get_products
 async def test_post_cart_admin_token(
         admin_client: AsyncClient,
-        product,
-        post_cart_payload,
+        product: ProductModel,
+        post_cart_payload: dict[str, Any],
         api_path
 ):
     response = await admin_client.post(

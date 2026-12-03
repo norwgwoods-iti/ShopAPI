@@ -33,8 +33,6 @@ async def _update_cart_item(
         url=api_path("patch_cart_item", item_id=item.id),
         json=payload
     )
-    print(response_patch.status_code)
-    print(response_patch.json())
     parsed_get = parse_response_schema(
         response=response_patch,
         schema=schema,
@@ -48,7 +46,7 @@ async def _update_cart_item(
 async def test_update_cart_response_contract(
         auth_client: AsyncClient,
         cart_with_one_product,
-        api_path
+        api_path,
 ):
     payload = make_update_cart_item_payload()
     parsed = await _update_cart_item(
@@ -64,7 +62,7 @@ async def test_update_cart_response_contract(
 async def test_update_cart_change_subtotal(
         auth_client: AsyncClient,
         cart_with_one_product,
-        api_path
+        api_path,
 ):
     payload = make_update_cart_item_payload()
     parsed = await _update_cart_item(

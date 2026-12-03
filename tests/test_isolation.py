@@ -1,14 +1,18 @@
+from typing import Any
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from shopapi.models import ProductModel
 
 
 @pytest.mark.asyncio
 async def test_isolation_sanity_1(
         admin_client: AsyncClient,
-        post_product_payload,
-        db_session
+        post_product_payload : dict[str, Any],
+        db_session: AsyncSession,
 ):
     response = await admin_client.post(
         url="/api/v1/products/",
@@ -24,7 +28,7 @@ async def test_isolation_sanity_1(
 
 
 @pytest.mark.asyncio
-async def test_isolation_sanity_2(db_session):
+async def test_isolation_sanity_2(db_session: AsyncSession):
 
     products = (await db_session.execute(
         select(ProductModel)

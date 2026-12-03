@@ -46,7 +46,7 @@ async def test_get_cart_success_get_response(
         auth_client: AsyncClient,
         post_cart_payload: dict[str, Any],
         api_path,
-        product
+        product: ProductModel,
 ):
     response_post = await auth_client.post(
         url=(api_path("post_cart_item")),
@@ -81,8 +81,8 @@ async def test_get_cart_success_get_response(
 @pytest.mark.get_cart
 async def test_get_cart_success_payload(
         auth_client: AsyncClient,
-        product,
-        post_cart_payload,
+        product: ProductModel,
+        post_cart_payload: dict[str, Any],
         api_path,
         cart_with_one_product: CartModel,
 ):
@@ -127,7 +127,7 @@ async def test_get_cart_unit_price(
 async def test_get_cart_name(
         auth_client: AsyncClient,
         cart_with_one_product,
-        product,
+        product: ProductModel,
         api_path
 ):
     parsed = await get_cart_parsed(
@@ -142,7 +142,7 @@ async def test_get_cart_name(
 async def test_get_cart_subtotal(
         auth_client: AsyncClient,
         post_cart_payload: dict[str, Any],
-        product,
+        product: ProductModel,
         api_path
 ):
     parsed = await get_cart_parsed(
@@ -157,8 +157,8 @@ async def test_get_cart_subtotal(
 @pytest.mark.get_cart
 async def test_get_cart_total_amount_one_product(
         auth_client: AsyncClient,
-        product,
-        cart_with_one_product,
+        product: ProductModel,
+        cart_with_one_product: CartModel,
         post_cart_payload: dict[str, Any],
         api_path
 ):
@@ -275,7 +275,7 @@ async def test_cart_invalid_token(
 @pytest.mark.get_cart
 async def test_cart_product_admin_token(
         admin_client: AsyncClient,
-        auth_client,
+        auth_client: AsyncClient,
         cart_with_one_product: CartModel,
         api_path,
 ):

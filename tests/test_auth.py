@@ -19,7 +19,7 @@ from tests.schemas import StrictAuthResponse, StrictTokenResponse
 async def test_register_response_contract(
         client: AsyncClient,
         api_path,
-        user_credentials,
+        user_credentials: dict[str, str],
 ):
     await register_user_parsed(
         client=client,
@@ -33,7 +33,7 @@ async def test_register_response_contract(
 async def test_register_user_success(
         client: AsyncClient,
         api_path,
-        user_credentials: dict[str, Any],
+        user_credentials: dict[str, str],
         db_session: AsyncSession,
 ):
     await register_user_parsed(
@@ -141,7 +141,7 @@ async def test_authenticate_user_invalid_password(
 async def test_register_user_empty_password(
         client: AsyncClient,
         api_path,
-        user_credentials: dict[str, Any],
+        user_credentials: dict[str, str],
 ):
     payload = {
         **user_credentials,
@@ -163,7 +163,7 @@ async def test_register_user_empty_password(
 async def test_register_user_non_special_symbol_password(
         client: AsyncClient,
         api_path,
-        user_credentials: dict[str, Any],
+        user_credentials: dict[str, str],
 ):
     payload = {
         **user_credentials,
@@ -185,7 +185,7 @@ async def test_register_user_non_special_symbol_password(
 async def test_register_user_non_capital_letter_password(
         client: AsyncClient,
         api_path,
-        user_credentials: dict[str, Any],
+        user_credentials: dict[str, str],
 ):
     payload = {
         **user_credentials,
@@ -206,7 +206,7 @@ async def test_register_user_non_capital_letter_password(
 async def test_auth_me_success(
         client: AsyncClient,
         api_path,
-        user_credentials: dict[str, Any],
+        user_credentials: dict[str, str],
 ):
     await register_user_parsed(
         client=client,
@@ -279,7 +279,7 @@ async def test_auth_me_invalid_token(
 async def test_auth_me_expired_token(
         client: AsyncClient,
         api_path,
-        user_credentials: dict[str, Any],
+        user_credentials: dict[str, str],
 ):
     expired_payload = {
         "sub": user_credentials["email"],
@@ -335,7 +335,7 @@ async def test_auth_me_no_email_token(
 async def test_auth_me_unknown_user_token(
         client: AsyncClient,
         api_path,
-        user_credentials: dict[str, Any],
+        user_credentials: dict[str, str],
 ):
     payload = {
         "sub": user_credentials["email"],
