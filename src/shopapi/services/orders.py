@@ -158,3 +158,31 @@ def get_order_sequence_transitions(
             "message": message,
         }
     )
+
+
+async def cancel_order(
+    session: AsyncSession,
+    order: OrderModel,
+) ->None:
+    products_ids = sorted({
+        item.product_id
+        for item in order.order_items
+    })
+
+    products = (
+        await session.scalars(
+            select(ProductModel)
+            .where(ProductModel.id.in_(products_ids))
+            .order_by(ProductModel.id)
+            .with_for_update()
+        )
+    ).all()
+
+    products_by_id = {
+        product.id: product
+        for product in products
+    }
+
+    for item in order.order_items:
+        product = products_by_id[item.product_id]
+        product.stock += item.quantity
