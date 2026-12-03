@@ -1,4 +1,4 @@
-from datetime import datetime, date, time
+from datetime import datetime, date, time, timedelta
 from decimal import Decimal
 from typing import Literal, Any
 
@@ -31,11 +31,10 @@ def calculate_total_amount(
 
 
 def get_order_item_response(
-        order: OrderModel,
         item: OrderItemModel,
 ) -> OrderItemResponseSchema:
     return OrderItemResponseSchema(
-        id=order.id,
+        id=item.id,
         product_id=item.product_id,
         product_name=item.product_name,
         quantity=item.quantity,
@@ -69,15 +68,24 @@ async def list_orders_paginated(
         query = query.where(
             OrderModel.user_id == user_id
         )
+    if date_from is not None and date_to is not None:
+        if date_from > date_to:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"message": "date_from cannot be later than date_to"},
+            )
     if date_from is not None:
         start_date = datetime.combine(date_from, time.min)
         query = query.where(
             OrderModel.created_at >= start_date
         )
     if date_to is not None:
-        end_date = datetime.combine(date_to, time.max)
+        end_date = datetime.combine(
+            date_to + timedelta(days=1),
+            time.min
+        )
         query = query.where(
-            OrderModel.created_at <= end_date
+            OrderModel.created_at < end_date
         )
     if search is not None:
         normalized = search.strip()
@@ -98,9 +106,9 @@ async def list_orders_paginated(
     }[sort_by]
 
     if order == "asc":
-        query = query.order_by(sort_column.asc(), OrderModel.created_at.asc())
+        query = query.order_by(sort_column.asc(), OrderModel.id.asc())
     else:
-        query = query.order_by(sort_column.desc(), OrderModel.created_at.desc())
+        query = query.order_by(sort_column.desc(), OrderModel.id.desc())
 
     items, total = await paginate_scalars(
         session=session,
@@ -127,25 +135,18 @@ CANCELLED_TRANSITIONS = {
         OrderStatus.CONFIRMED: {OrderStatus.CANCELLED},
     }
 
-def get_order_sequence_transitions(
+def validate_order_status_transition(
         order,
         form_data ,
-):
-    # if order.status == form_data.status:
-    #     return order
-
+) -> None:
     if form_data.status in ALLOWED_TRANSITIONS.get(order.status, set()):
-        return order
+        return
 
     if form_data.status in CANCELLED_TRANSITIONS.get(order.status, set()):
-        items = order.order_items
-        for item in items:
-            item.product.stock += item.quantity
-        return order
-
+        return
 
     error_message = {
-        OrderStatus.DELIVERED: f"Order with id='{order.id}' already delivered ",
+        OrderStatus.DELIVERED: f"Order with id='{order.id}' already delivered",
         OrderStatus.CANCELLED: f"Order with id='{order.id}' was cancelled",
         OrderStatus.SHIPPED: f"Order with id='{order.id}' was shipped",
     }
@@ -153,7 +154,6 @@ def get_order_sequence_transitions(
         order.status,
         f"Order with id='{order.id}' cannot transition to '{form_data.status}'",
     )
-
     raise HTTPException(
         status_code=status.HTTP_409_CONFLICT,
         detail={

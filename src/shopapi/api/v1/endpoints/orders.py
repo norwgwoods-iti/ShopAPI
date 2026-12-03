@@ -1,16 +1,17 @@
-from fastapi import APIRouter, HTTPException, status, Query, Depends
+from fastapi import APIRouter, HTTPException, status, Query, Depends, Path
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from sqlalchemy.exc import IntegrityError
 
 from shopapi.models import CartModel, ProductModel, OrderModel, OrderItemModel
+from shopapi.models.enums import OrderStatus
 from shopapi.schemas.order import OrderResponseSchema, AdminOrdersResponseSchema, \
     AdminUpdateOrderStatusSchema
 from shopapi.core.dependencies import CurrentUserDep, get_current_admin, PaginationDep, \
     OrderFilterDep
 from shopapi.core.dependencies import SessionDep
 from shopapi.schemas.pagination import PaginationResponse
-from shopapi.services.orders import calculate_total_amount, list_orders_paginated, get_order_sequence_transitions
+from shopapi.services.orders import calculate_total_amount, list_orders_paginated, validate_order_status_transition, cancel_order
 
 admin_router = APIRouter(
     prefix="/admin/orders",
@@ -48,15 +49,18 @@ async def admin_get_orders(
 )
 async def update_order_status(
         session: SessionDep,
-        order_id: int,
         form_data: AdminUpdateOrderStatusSchema,
+        order_id: int = Path(ge=1),
 ):
     order = (
         await session.execute(
             select(OrderModel)
-            .options(selectinload(OrderModel.order_items)
-                        .selectinload(OrderItemModel.product))
+            .options(
+                selectinload(OrderModel.order_items)
+                .selectinload(OrderItemModel.product)
+            )
             .where(OrderModel.id == order_id)
+            .with_for_update()
         )
     ).scalar_one_or_none()
     if not order:
@@ -66,10 +70,16 @@ async def update_order_status(
                 "message": f"Order with id='{order_id}' not found",
             }
         )
-    order = get_order_sequence_transitions(
+    validate_order_status_transition(
         order=order,
         form_data=form_data,
     )
+    if form_data.status == OrderStatus.CANCELLED:
+        await cancel_order(
+            session=session,
+            order=order
+        )
+
     order.status = form_data.status
     try:
         await session.commit()
@@ -92,27 +102,6 @@ router = APIRouter(
     prefix="/orders",
     tags=["Orders"],
 )
-
-
-@router.get(
-    path="/",
-    name="get_orders_list",
-    response_model=PaginationResponse[OrderResponseSchema],
-    status_code=status.HTTP_200_OK,
-)
-async def get_orders(
-    session: SessionDep,
-    current_user: CurrentUserDep,
-    pagination: PaginationDep,
-    filters: OrderFilterDep,
-):
-    return await list_orders_paginated(
-        session=session,
-        pagination=pagination,
-        schema=OrderResponseSchema,
-        user_id=current_user.id,
-        **filters.model_dump(),
-    )
 
 
 @router.post(
@@ -221,7 +210,7 @@ async def get_orders(
 async def get_order(
         session: SessionDep,
         current_user: CurrentUserDep,
-        order_id: int,
+        order_id: int = Path(ge=1),
 ):
     order = (
         await session.execute(
