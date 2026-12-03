@@ -60,8 +60,10 @@ async def list_orders_paginated(
 
     query = (
         select(OrderModel)
-        .options(selectinload(OrderModel.order_items)
-                 .selectinload(OrderModel.user))
+        .options(
+            selectinload(OrderModel.order_items),
+            selectinload(OrderModel.user),
+        )
     )
     if user_id is not None:
         query = query.where(
