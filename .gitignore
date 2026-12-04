@@ -18,3 +18,5 @@ tests/draft.py
 logs/*
 !logs/.gitkeep
 tests/allure_results/*
+
+front-references
