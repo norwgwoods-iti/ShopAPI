@@ -10,27 +10,21 @@ from shopapi.models import CartModel
 from shopapi.schemas.cart import CartItemResponseSchema
 from tests.schemas import StrictCartItemResponse
 from tests.helpers.cart import get_cart_parsed
-from tests.utils.parsing import parse_response_schema, assert_exception_error_detail
+from tests.utils.parsing import parse_response_schema, assert_exception_error_detail, assert_validation_error_detail
 from tests.utils.payloads import make_update_cart_item_payload
 from tests.helpers.auth import make_random_credentials, register_login_user_parsed
 
 
-async def _update_cart_item(
+async def _success_update_cart_item(
         *,
         client: AsyncClient,
-        api_path,
         schema: type[BaseModel] = CartItemResponseSchema,
         payload: dict[str, Any],
+        cart_item: CartModel,
+        api_path,
 ):
-    parsed_get = await get_cart_parsed(
-        client=client,
-        api_path=api_path,
-    )
-    assert len(parsed_get.items) > 0
-
-    (item,) = parsed_get.items
     response_patch = await client.patch(
-        url=api_path("patch_cart_item", item_id=item.id),
+        url=api_path("patch_cart_item", item_id=cart_item.id),
         json=payload
     )
     parsed_get = parse_response_schema(
@@ -38,22 +32,23 @@ async def _update_cart_item(
         schema=schema,
         expected_status_code=200,
     )
-    assert parsed_get.id == item.id
+    assert parsed_get.id == cart_item.id
     return parsed_get
 
 
 @pytest.mark.update_cart_item
 async def test_update_cart_response_contract(
         auth_client: AsyncClient,
-        cart_with_one_product,
+        cart_with_one_product: CartModel,
         api_path,
 ):
     payload = make_update_cart_item_payload()
-    parsed = await _update_cart_item(
+    parsed = await _success_update_cart_item(
         client=auth_client,
         api_path=api_path,
         schema=StrictCartItemResponse,
-        payload=make_update_cart_item_payload()
+        cart_item=cart_with_one_product,
+        payload=payload
     )
     assert parsed.quantity == payload["quantity"]
 
@@ -61,40 +56,48 @@ async def test_update_cart_response_contract(
 @pytest.mark.update_cart_item
 async def test_update_cart_change_subtotal(
         auth_client: AsyncClient,
-        cart_with_one_product,
+        cart_with_one_product: CartModel,
         api_path,
 ):
     payload = make_update_cart_item_payload()
-    parsed = await _update_cart_item(
+    parsed = await _success_update_cart_item(
         client=auth_client,
         api_path=api_path,
-        payload=payload
+        cart_item=cart_with_one_product,
+        payload=payload,
     )
     assert parsed.subtotal == payload["quantity"] * parsed.unit_price
 
 
-# @pytest.mark.update_cart_item
-# async def test_update_cart_another_user(
-#         auth_client: AsyncClient,
-#         cart_with_one_product,
-#         api_path
-# ):
-#     payload = make_update_cart_item_payload()
-#     parsed = await _update_cart_item(
-#         client=auth_client,
-#         api_path=api_path,
-#         payload=payload
-#     )
-#     assert parsed.subtotal == payload["quantity"] * parsed.unit_price
-
+@pytest.mark.update_cart_item
+@pytest.mark.negative
+async def test_update_cart_over_exceed_quantity(
+        auth_client: AsyncClient,
+        cart_with_one_product: CartModel,
+        api_path,
+):
+    payload = {
+        **make_update_cart_item_payload(),
+        "quantity": 999999,
+    }
+    response = await auth_client.patch(
+        url=api_path("patch_cart_item", item_id=cart_with_one_product.id),
+        json=payload
+    )
+    assert_exception_error_detail(
+        response=response,
+        expected_status_code=409,
+        message_error="This item is not available in this quantity"
+    )
 
 
 @pytest.mark.update_cart_item
+@pytest.mark.negative
 async def test_update_cart_another_user(
         auth_client: AsyncClient,
-        api_path,
         client: AsyncClient,
         cart_with_one_product: CartModel,
+        api_path,
 ):
     parsed = await get_cart_parsed(
         client=auth_client,
@@ -120,6 +123,216 @@ async def test_update_cart_another_user(
     )
 
 
+@pytest.mark.update_cart_item
+@pytest.mark.negative
+@pytest.mark.parametrize(
+    "quantity_value", [
+
+        pytest.param("3", id="quantity-str_int-value"),
+        pytest.param(1.5, id="quantity-float-value"),
+        pytest.param("test!@#", id="quantity-str-alphabet-and-symbols-value"),
+        pytest.param("   ", id="quantity-str-not-value"),
+        pytest.param("", id="quantity-whitespace-value"),
+        pytest.param(True, id="quantity-boolean-value"),
+        pytest.param(None, id="quantity-None-value"),
+        pytest.param([], id="quantity-list-value"),
+        pytest.param({}, id="quantity-dict-value"),
+
+    ]
+)
+async def test_update_cart_invalid_types_quantity(
+        auth_client: AsyncClient,
+        cart_with_one_product: CartModel,
+        quantity_value: Any,
+        api_path,
+):
+    payload = {
+        **make_update_cart_item_payload(),
+        "quantity": quantity_value,
+    }
+    response = await auth_client.patch(
+        url=api_path("patch_cart_item", item_id=cart_with_one_product.id),
+        json=payload
+    )
+    assert_validation_error_detail(
+        response=response,
+        expected_status_code=422,
+        message_error="Input should be a valid integer"
+    )
 
 
-#TODO: Изменение количества, превышение остатка, чужой товар
+@pytest.mark.update_cart_item
+@pytest.mark.negative
+@pytest.mark.parametrize(
+    "quantity_value", [
+
+        pytest.param(0, id="quantity-zero-value"),
+        pytest.param(-1, id="quantity-negative-value"),
+
+    ]
+)
+async def test_update_cart_quantity_under_min_value(
+        auth_client: AsyncClient,
+        cart_with_one_product: CartModel,
+        quantity_value: int,
+        api_path,
+):
+    payload = {
+        **make_update_cart_item_payload(),
+        "quantity": quantity_value,
+    }
+    response = await auth_client.patch(
+        url=api_path("patch_cart_item", item_id=cart_with_one_product.id),
+        json=payload
+    )
+    assert_validation_error_detail(
+        response=response,
+        expected_status_code=422,
+        message_error="Input should be greater than 0"
+    )
+
+
+@pytest.mark.update_cart_item
+@pytest.mark.negative
+@pytest.mark.parametrize(
+    "item_id", [
+
+        pytest.param(1.5, id="product_id-float-value"),
+        pytest.param("test!@#", id="product_id-str-alphabet-and-symbols-value"),
+        pytest.param("   ", id="product_id-whitespace-value"),
+        pytest.param(True, id="product_id-boolean-value"),
+        pytest.param(None, id="product_id-None-value"),
+        pytest.param([], id="product_id-list-value"),
+        pytest.param({}, id="product_id-dict-value"),
+
+    ]
+)
+async def test_update_cart_id_invalid_types(
+        auth_client: AsyncClient,
+        cart_with_one_product: CartModel,
+        item_id: Any,
+        api_path,
+):
+    payload = make_update_cart_item_payload()
+    response = await auth_client.patch(
+        url=api_path("patch_cart_item", item_id=item_id),
+        json=payload
+    )
+    assert_validation_error_detail(
+        response=response,
+        expected_status_code=422,
+        message_error="Input should be a valid integer, unable to parse string as an integer"
+    )
+
+
+@pytest.mark.update_cart_item
+@pytest.mark.negative
+@pytest.mark.parametrize(
+    "item_id", [
+
+        pytest.param(0, id="quantity-zero-value"),
+        pytest.param(-1, id="quantity-negative-value"),
+
+    ]
+)
+async def test_update_cart_id_under_min_value(
+        auth_client: AsyncClient,
+        cart_with_one_product: CartModel,
+        item_id: int,
+        api_path,
+):
+    payload = make_update_cart_item_payload()
+
+    response = await auth_client.patch(
+        url=api_path("patch_cart_item", item_id=item_id),
+        json=payload
+    )
+    assert_validation_error_detail(
+        response=response,
+        expected_status_code=422,
+        message_error="Input should be greater than or equal to 1"
+    )
+
+
+@pytest.mark.update_cart_item
+@pytest.mark.negative
+async def test_update_cart_id_int_as_str(
+        auth_client: AsyncClient,
+        cart_with_one_product: CartModel,
+        api_path,
+):
+    payload = make_update_cart_item_payload()
+
+    response = await auth_client.patch(
+        url=api_path("patch_cart_item", item_id="1"),
+        json=payload
+    )
+    parse_response_schema(
+        response=response,
+        expected_status_code=200,
+        schema=CartItemResponseSchema,
+    )
+
+
+""" Authorization Check """
+@pytest.mark.get_cart
+@pytest.mark.negative
+async def test_update_cart_unauthorized(
+        client: AsyncClient,
+        api_path,
+        cart_with_one_product: CartModel,
+):
+    payload = make_update_cart_item_payload()
+
+    response = await client.patch(
+        url=api_path("patch_cart_item", item_id="1"),
+        json=payload
+    )
+    assert_exception_error_detail(
+        response=response,
+        expected_status_code=401,
+        message_error="Not authenticated"
+    )
+
+
+@pytest.mark.get_cart
+@pytest.mark.negative
+async def test_update_cart_invalid_token(
+        auth_client: AsyncClient,
+        api_path,
+        cart_with_one_product: CartModel,
+):
+    response = await auth_client.patch(
+        url=api_path("patch_cart_item", item_id="1"),
+        headers={
+            "Authorization": "invalid-token"
+        }
+    )
+    assert_exception_error_detail(
+        response=response,
+        expected_status_code=401,
+        message_error="Not authenticated"
+    )
+
+
+@pytest.mark.get_cart
+async def test_update_cart_product_admin_token(
+        admin_client: AsyncClient,
+        auth_client: AsyncClient,
+        cart_with_one_product: CartModel,
+        api_path,
+):
+    payload = make_update_cart_item_payload()
+    await _success_update_cart_item(
+        client=auth_client,
+        api_path=api_path,
+        schema=StrictCartItemResponse,
+        cart_item=cart_with_one_product,
+        payload=payload
+    )
+    parsed = await get_cart_parsed(
+        client=admin_client,
+        api_path=api_path,
+    )
+    assert parsed.total_amount == 0
+    assert len(parsed.items) == 0
