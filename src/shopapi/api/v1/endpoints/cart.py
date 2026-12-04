@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Response, status, Query
+from fastapi import APIRouter, HTTPException, Response, status, Query, Path
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -132,7 +132,7 @@ async def update_cart_item(
         session: SessionDep,
         current_user: CurrentUserDep,
         form_data: CartItemUpdateSchema,
-        item_id: int,
+        item_id: int = Path(ge=1),
 ):
     result = (
         await session.execute(

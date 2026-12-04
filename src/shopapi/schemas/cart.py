@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 
 class CartItemResponseSchema(BaseModel):
@@ -32,4 +32,6 @@ class CartItemCreateSchema(BaseModel):
     )
 
 class CartItemUpdateSchema(BaseModel):
-    quantity: int = Field(gt=0)
+    quantity: StrictInt = Field(
+        gt=0,
+    )

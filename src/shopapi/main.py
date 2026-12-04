@@ -1,10 +1,13 @@
 import contextlib
+from pathlib import Path
+
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from fastapi.staticfiles import StaticFiles
 
 from shopapi.api.v1.router import main_router
 from shopapi.db.base import Base
@@ -26,6 +29,15 @@ app = FastAPI(
     title="Shop API",
     lifespan=lifespan
 )
+
+
+BASE_DIR = Path(__file__).resolve().parent
+app.mount("/static", StaticFiles(
+    directory=BASE_DIR / "static"),
+    name="static"
+)
+templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
 
 app.include_router(
     main_router,
