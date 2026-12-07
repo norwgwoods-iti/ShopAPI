@@ -9,10 +9,9 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shopapi.models import ProductModel, CategoryModel
-from shopapi.schemas.product import ProductResponseSchema, ProductResponseCreateSchema, ProductListResponseSchema
+from shopapi.schemas.product import ProductResponseSchema, ProductListResponseSchema
 from tests.utils.parsing import parse_response_schema
 from tests.helpers.categories import create_category
-from tests.schemas import StrictProductListResponse
 from tests.utils.payloads import make_product_payload
 
 
@@ -21,29 +20,6 @@ class ProductSpec:
     category: CategoryModel
     name: str
     price: Decimal
-
-
-# async def create_product(
-#     db_session: AsyncSession,
-#     *,
-#     category: CategoryModel,
-#     name: str = "Test product",
-#     price: Decimal | str = "1000.00",
-#     description: str = "Product for testing",
-#     stock: int = 30,
-#     is_active: bool = True,
-# ) -> ProductModel:
-#     product = ProductModel(
-#         category_id=category.id,
-#         name=name,
-#         description=description,
-#         price=Decimal(price),
-#         stock=stock,
-#         is_active=is_active,
-#     )
-#     db_session.add(product)
-#     await db_session.flush()
-#     return product
 
 
 async def create_product(

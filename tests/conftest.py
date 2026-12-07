@@ -1,15 +1,14 @@
 import asyncio
 import sys
 from collections.abc import Callable, Mapping
-from uuid import uuid4
 
+from uuid import uuid4
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
-from decimal import Decimal
 
 from shopapi.core.config import settings
 from shopapi.core.security import hash_password
@@ -18,7 +17,7 @@ from shopapi.db.session import get_session
 from shopapi.main import app as fastapi_app
 from shopapi.models import CategoryModel, ProductModel, UserModel, CartModel
 from shopapi.models.enums import UserRole
-from tests.utils.payloads import make_cart_payload, make_product_payload, make_update_product_payload
+from tests.utils.payloads import make_cart_payload, make_product_payload, make_update_product_payload, make_category_payload
 from tests.helpers.categories import create_category
 from tests.helpers.products import create_product, create_products
 
@@ -253,13 +252,6 @@ def post_category_payload():
 def update_product_payload(category: CategoryModel):
     return make_update_product_payload(
         category_id=category.id
-    )
-
-
-@pytest.fixture
-def post_cart_payload(product: ProductModel):
-    return make_cart_payload(
-        product_id=product.id
     )
 
 

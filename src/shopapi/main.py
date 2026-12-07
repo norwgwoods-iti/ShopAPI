@@ -1,13 +1,15 @@
 import contextlib
 from pathlib import Path
 
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from fastapi.staticfiles import StaticFiles
+
 
 from shopapi.api.v1.router import main_router
 from shopapi.db.base import Base

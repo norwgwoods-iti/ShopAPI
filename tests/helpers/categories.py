@@ -1,6 +1,9 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shopapi.models import CategoryModel
+from tests.utils.payloads import make_category_payload
+
+
 
 
 async def create_category(
@@ -9,10 +12,11 @@ async def create_category(
         name: str = "Test category",
         slug: str = "test-category"
 ) -> CategoryModel:
-    category = CategoryModel(
+    payload = make_category_payload(
         name=name,
-        slug=slug,
+        slug=slug
     )
+    category = CategoryModel(**payload)
     db_session.add(category)
     await db_session.flush()
 
