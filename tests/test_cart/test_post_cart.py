@@ -2,14 +2,14 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shopapi.models import ProductModel, CartModel
+from shopapi.models import ProductModel, CartModel, UserModel
 from shopapi.schemas.cart import CartListResponseSchema
 from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail
 from tests.utils.parsing import parse_response_schema
 from tests.helpers.cart import add_product_to_cart_parsed
+from tests.helpers.db import read_db_pkey_or_fail
 from tests.schemas import StrictCartListResponse
 
 
@@ -31,23 +31,25 @@ async def test_post_cart_response_contract(
 
 @pytest.mark.post_cart
 async def test_post_cart_bd_success(
-        admin_client: AsyncClient,
+        auth_client: AsyncClient,
+        user: UserModel,
         post_cart_payload: dict[str, Any],
         db_session: AsyncSession,
         api_path
 ):
     parsed = await add_product_to_cart_parsed(
-        client=admin_client,
+        client=auth_client,
         payload=post_cart_payload,
         api_path=api_path
     )
     (item,) = parsed.items
-    cart = (await db_session.execute(
-        select(CartModel)
-        .where(CartModel.id == item.id)
-        .execution_options(populate_existing=True)
-    )).scalar_one_or_none()
-    assert cart is not None
+
+    cart = await read_db_pkey_or_fail(
+        session=db_session,
+        model=CartModel,
+        primary_key=item.id
+    )
+    assert cart.user_id == user.id
     assert cart.product_id == item.product_id == post_cart_payload["product_id"]
     assert cart.quantity == item.quantity == post_cart_payload["quantity"]
 
