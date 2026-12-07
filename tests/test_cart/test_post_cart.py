@@ -45,10 +45,11 @@ async def test_post_cart_bd_success(
     cart = (await db_session.execute(
         select(CartModel)
         .where(CartModel.id == item.id)
+        .execution_options(populate_existing=True)
     )).scalar_one_or_none()
     assert cart is not None
-    assert cart.product_id == item.product_id
-    assert cart.quantity == item.quantity
+    assert cart.product_id == item.product_id == post_cart_payload["product_id"]
+    assert cart.quantity == item.quantity == post_cart_payload["quantity"]
 
 
 @pytest.mark.post_cart
