@@ -1,9 +1,25 @@
+import re
 from typing import Any
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from shopapi.models import ProductModel
 from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail
+from tests.helpers.db import read_db_pkey_or_none
+
+
+
+async def _delete_product(
+        admin_client: AsyncClient,
+        product: ProductModel,
+        api_path,
+):
+    response = await admin_client.delete(
+        url=api_path("delete_product", product_id=product.id)
+    )
+    assert response.status_code == 204, response.text
+    assert not response.content, response.content
 
 
 @pytest.mark.delete_product
@@ -12,12 +28,11 @@ async def test_delete_product_success(
         product: ProductModel,
         api_path,
 ):
-    response_delete = await admin_client.delete(
-        url=api_path("delete_product", product_id=product.id)
+    await _delete_product(
+        admin_client=admin_client,
+        product=product,
+        api_path=api_path,
     )
-    assert response_delete.status_code == 204, response_delete.text
-    assert not response_delete.content, response_delete.content
-
     response_get = await admin_client.get(
         url=api_path("delete_product", product_id=product.id)
     )
@@ -28,6 +43,31 @@ async def test_delete_product_success(
         expected_status_code=404,
         message_error=f"Product with id='{product.id}' not found"
     )
+
+
+@pytest.mark.delete_product
+@pytest.mark.negative
+async def test_delete_product_check_db(
+        admin_client: AsyncClient,
+        product: ProductModel,
+        db_session: AsyncSession,
+        api_path,
+):
+    await _delete_product(
+        admin_client=admin_client,
+        product=product,
+        api_path=api_path,
+    )
+    msg = f"ProductModel(id={product.id}) not found in DB"
+    with pytest.raises(
+        AssertionError,
+        match=re.escape(msg),
+    ):
+        await read_db_pkey_or_none(
+            session=db_session,
+            model=ProductModel,
+            primary_key=product.id,
+        )
 
 
 @pytest.mark.delete_product
