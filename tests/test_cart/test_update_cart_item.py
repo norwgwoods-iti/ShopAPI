@@ -6,13 +6,18 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shopapi.models import CartModel
+from shopapi.models import CartModel, UserModel
 from shopapi.schemas.cart import CartItemResponseSchema
 from tests.schemas import StrictCartItemResponse
 from tests.helpers.cart import get_cart_parsed
 from tests.utils.parsing import parse_response_schema, assert_exception_error_detail, assert_validation_error_detail
 from tests.utils.payloads import make_update_cart_item_payload
 from tests.helpers.auth import make_random_credentials, register_login_user_parsed
+from tests.helpers.db import read_db_pkey_or_fail
+
+
+
+payload = make_update_cart_item_payload()
 
 
 async def _success_update_cart_item(
@@ -42,7 +47,6 @@ async def test_update_cart_response_contract(
         cart_with_one_product: CartModel,
         api_path,
 ):
-    payload = make_update_cart_item_payload()
     parsed = await _success_update_cart_item(
         client=auth_client,
         api_path=api_path,
@@ -54,12 +58,34 @@ async def test_update_cart_response_contract(
 
 
 @pytest.mark.update_cart_item
+async def test_update_cart_bd_success(
+        auth_client: AsyncClient,
+        user: UserModel,
+        db_session: AsyncSession,
+        cart_with_one_product: CartModel,
+        api_path,
+):
+    parsed = await _success_update_cart_item(
+        client=auth_client,
+        api_path=api_path,
+        cart_item=cart_with_one_product,
+        payload=payload
+    )
+    cart = await read_db_pkey_or_fail(
+        session=db_session,
+        model=CartModel,
+        primary_key=cart_with_one_product.id,
+    )
+    assert cart.user_id == user.id
+    assert cart.quantity == parsed.quantity == payload["quantity"]
+
+
+@pytest.mark.update_cart_item
 async def test_update_cart_change_subtotal(
         auth_client: AsyncClient,
         cart_with_one_product: CartModel,
         api_path,
 ):
-    payload = make_update_cart_item_payload()
     parsed = await _success_update_cart_item(
         client=auth_client,
         api_path=api_path,
@@ -213,7 +239,6 @@ async def test_update_cart_id_invalid_types(
         item_id: Any,
         api_path,
 ):
-    payload = make_update_cart_item_payload()
     response = await auth_client.patch(
         url=api_path("patch_cart_item", item_id=item_id),
         json=payload
@@ -241,7 +266,6 @@ async def test_update_cart_id_under_min_value(
         item_id: int,
         api_path,
 ):
-    payload = make_update_cart_item_payload()
 
     response = await auth_client.patch(
         url=api_path("patch_cart_item", item_id=item_id),
@@ -261,7 +285,6 @@ async def test_update_cart_id_int_as_str(
         cart_with_one_product: CartModel,
         api_path,
 ):
-    payload = make_update_cart_item_payload()
 
     response = await auth_client.patch(
         url=api_path("patch_cart_item", item_id="1"),
@@ -282,7 +305,6 @@ async def test_update_cart_unauthorized(
         api_path,
         cart_with_one_product: CartModel,
 ):
-    payload = make_update_cart_item_payload()
 
     response = await client.patch(
         url=api_path("patch_cart_item", item_id="1"),
@@ -322,7 +344,6 @@ async def test_update_cart_product_admin_token(
         cart_with_one_product: CartModel,
         api_path,
 ):
-    payload = make_update_cart_item_payload()
     await _success_update_cart_item(
         client=auth_client,
         api_path=api_path,
