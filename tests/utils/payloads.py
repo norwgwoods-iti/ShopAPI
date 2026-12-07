@@ -3,6 +3,17 @@ from decimal import Decimal
 from shopapi.models import CategoryModel
 
 
+def make_category_payload(
+        *,
+        name: str = "Test Category",
+        slug: str = "test-category",
+) -> dict:
+    return {
+        "name": name,
+        "slug": slug,
+    }
+
+
 def make_cart_payload(
         *,
         product_id: int,
