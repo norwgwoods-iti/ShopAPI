@@ -270,6 +270,14 @@ def post_product_payload(category: CategoryModel):
     )
 
 
+@pytest.fixture
+def post_cart_payload(product: ProductModel):
+    return make_cart_payload(
+        product_id=product.id
+    )
+
+
+""" Create Cart """
 @pytest_asyncio.fixture()
 async def cart_with_one_product(
         auth_client: AsyncClient,
