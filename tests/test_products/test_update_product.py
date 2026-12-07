@@ -9,6 +9,7 @@ from shopapi.models import ProductModel, CategoryModel
 from tests.utils.parsing import assert_exception_error_detail, assert_validation_error_detail
 from tests.helpers.products import patch_product_and_parse, get_product_parsed
 from tests.schemas import StrictProductResponse
+from tests.helpers.db import read_db_pkey_or_none
 
 
 @pytest.mark.update_product
@@ -29,33 +30,34 @@ async def test_update_product_response_contract(
 
 
 @pytest.mark.update_product
-async def test_update_product_success_get_response(
+async def test_update_product_success_db(
         admin_client: AsyncClient,
         products: list[ProductModel],
         update_product_payload: dict[str, Any],
+        db_session: AsyncSession,
         api_path
 ):
     product = products[0]
 
-    parsed_post = await patch_product_and_parse(
+    parsed = await patch_product_and_parse(
         client=admin_client,
         payload=update_product_payload,
         product_id=product.id,
         api_path=api_path,
     )
-    parsed_get = await get_product_parsed(
-        client=admin_client,
-        api_path=api_path,
-        product_id=product.id,
+    saved_update_product = await read_db_pkey_or_none(
+        session=db_session,
+        model=ProductModel,
+        primary_key=product.id,
     )
-    assert parsed_post.id == parsed_get.id
-    assert parsed_post.category_id == parsed_get.category_id
-    assert parsed_post.name == parsed_get.name
-    assert parsed_post.description == parsed_get.description
-    assert parsed_post.stock == parsed_get.stock
-    assert parsed_post.is_active == parsed_get.is_active
-    assert parsed_post.price == parsed_get.price
-    assert parsed_post.created_at == parsed_get.created_at
+    assert saved_update_product.id == parsed.id
+    assert saved_update_product.category_id == parsed.category_id
+    assert saved_update_product.name == parsed.name
+    assert saved_update_product.description == parsed.description
+    assert saved_update_product.stock == parsed.stock
+    assert saved_update_product.is_active == parsed.is_active
+    assert saved_update_product.price == parsed.price
+    assert saved_update_product.created_at == parsed.created_at
 
 
 @pytest.mark.update_product
@@ -602,7 +604,6 @@ async def test_patch_product_category_id_success(
         products: list[ProductModel],
         api_path,
         category: CategoryModel,
-        db_session: AsyncSession,
 ):
     payload = {
         "category_id": products[1].category_id

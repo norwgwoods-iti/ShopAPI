@@ -3,7 +3,6 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 from pydantic import BaseModel
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shopapi.models import CartModel, UserModel
@@ -13,7 +12,7 @@ from tests.helpers.cart import get_cart_parsed
 from tests.utils.parsing import parse_response_schema, assert_exception_error_detail, assert_validation_error_detail
 from tests.utils.payloads import make_update_cart_item_payload
 from tests.helpers.auth import make_random_credentials, register_login_user_parsed
-from tests.helpers.db import read_db_pkey_or_fail
+from tests.helpers.db import read_db_pkey_or_none
 
 
 
@@ -58,7 +57,7 @@ async def test_update_cart_response_contract(
 
 
 @pytest.mark.update_cart_item
-async def test_update_cart_bd_success(
+async def test_update_cart_success_db(
         auth_client: AsyncClient,
         user: UserModel,
         db_session: AsyncSession,
@@ -71,7 +70,7 @@ async def test_update_cart_bd_success(
         cart_item=cart_with_one_product,
         payload=payload
     )
-    saved_cart = await read_db_pkey_or_fail(
+    saved_cart = await read_db_pkey_or_none(
         session=db_session,
         model=CartModel,
         primary_key=cart_with_one_product.id,

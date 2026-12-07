@@ -9,7 +9,7 @@ from shopapi.schemas.cart import CartListResponseSchema
 from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail
 from tests.utils.parsing import parse_response_schema
 from tests.helpers.cart import add_product_to_cart_parsed
-from tests.helpers.db import read_db_pkey_or_fail
+from tests.helpers.db import read_db_pkey_or_none
 from tests.schemas import StrictCartListResponse
 
 
@@ -30,7 +30,7 @@ async def test_post_cart_response_contract(
 
 
 @pytest.mark.post_cart
-async def test_post_cart_bd_success(
+async def test_post_cart_success_db(
         auth_client: AsyncClient,
         user: UserModel,
         post_cart_payload: dict[str, Any],
@@ -44,7 +44,7 @@ async def test_post_cart_bd_success(
     )
     (item,) = parsed.items
 
-    saved_cart = await read_db_pkey_or_fail(
+    saved_cart = await read_db_pkey_or_none(
         session=db_session,
         model=CartModel,
         primary_key=item.id
@@ -52,6 +52,24 @@ async def test_post_cart_bd_success(
     assert saved_cart.user_id == user.id
     assert saved_cart.product_id == item.product_id == post_cart_payload["product_id"]
     assert saved_cart.quantity == item.quantity == post_cart_payload["quantity"]
+
+
+@pytest.mark.post_cart
+async def test_post_cart_success_payload(
+        auth_client: AsyncClient,
+        user: UserModel,
+        post_cart_payload: dict[str, Any],
+        api_path
+):
+    parsed = await add_product_to_cart_parsed(
+        client=auth_client,
+        payload=post_cart_payload,
+        api_path=api_path
+    )
+    (item,) = parsed.items
+    assert parsed.user_id == user.id
+    assert item.product_id == post_cart_payload["product_id"]
+    assert item.quantity == post_cart_payload["quantity"]
 
 
 @pytest.mark.post_cart

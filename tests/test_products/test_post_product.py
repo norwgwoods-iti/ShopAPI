@@ -8,13 +8,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shopapi.models import CategoryModel
-from shopapi.schemas.product import ProductResponseSchema
 from tests.conftest import db_session
 
 from shopapi.models import ProductModel
 from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail, parse_response_schema
 from tests.helpers.products import post_product_parsed, get_product_parsed
 from tests.schemas import StrictProductResponse
+from tests.helpers.db import read_db_pkey_or_none
+
 
 
 @pytest.mark.post_product
@@ -29,6 +30,55 @@ async def test_post_product_response_contract(
         payload=post_product_payload,
         schema=StrictProductResponse
     )
+
+
+@pytest.mark.post_cart
+async def test_post_product_success_db(
+        admin_client: AsyncClient,
+        post_product_payload: dict[str, Any],
+        db_session: AsyncSession,
+        api_path
+):
+    parsed = await post_product_parsed(
+        client=admin_client,
+        payload=post_product_payload,
+        api_path=api_path
+    )
+    saved_product = await read_db_pkey_or_none(
+        session=db_session,
+        model=ProductModel,
+        primary_key=parsed.id
+    )
+    assert parsed.id == saved_product.id
+    assert parsed.category_id == saved_product.category_id
+    assert parsed.name == saved_product.name
+    assert parsed.description == saved_product.description
+    assert parsed.stock == saved_product.stock
+    assert parsed.is_active  == saved_product.is_active
+    assert parsed.price == saved_product.price
+    assert parsed.created_at == saved_product.created_at
+
+    now = datetime.now(timezone.utc)
+    assert now - timedelta(minutes=1) <= parsed.created_at <= now + timedelta(seconds=5)
+
+
+@pytest.mark.post_product
+async def test_post_product_success_payload(
+        admin_client: AsyncClient,
+        post_product_payload: dict[str, Any],
+        api_path,
+):
+    parsed = await post_product_parsed(
+        client=admin_client,
+        api_path=api_path,
+        payload=post_product_payload
+    )
+    assert parsed.category_id == post_product_payload["category_id"]
+    assert parsed.name == post_product_payload["name"]
+    assert parsed.description == post_product_payload["description"]
+    assert parsed.stock == post_product_payload["stock"]
+    assert parsed.is_active == post_product_payload["is_active"]
+    assert parsed.price == Decimal(post_product_payload["price"])
 
 
 @pytest.mark.post_product
@@ -72,7 +122,8 @@ async def test_post_product_success_payload(
         payload=post_product_payload
     )
     saved_product = (await db_session.execute(
-        select(ProductModel).where(ProductModel.id == parsed.id)
+        select(ProductModel)
+        .where(ProductModel.id == parsed.id)
     )).scalar_one_or_none()
     assert saved_product is not None
 
@@ -86,36 +137,6 @@ async def test_post_product_success_payload(
 
     now = datetime.now(timezone.utc)
     assert now - timedelta(minutes=1) <= parsed.created_at <= now + timedelta(seconds=5)
-
-
-@pytest.mark.post_product
-async def test_post_product_success_get_response(
-        admin_client: AsyncClient,
-        post_product_payload: dict[str, Any],
-        api_path
-):
-    response_post = await admin_client.post(
-        url=api_path("post_product"),
-        json=post_product_payload
-    )
-    parsed_post = parse_response_schema(
-        response=response_post,
-        schema=ProductResponseSchema,
-        expected_status_code=201
-    )
-    parsed_get = await get_product_parsed(
-        client=admin_client,
-        api_path=api_path,
-        product_id=response_post.json()['id']
-    )
-    assert parsed_post.id == parsed_get.id
-    assert parsed_post.category_id == parsed_get.category_id
-    assert parsed_post.name == parsed_get.name
-    assert parsed_post.description == parsed_get.description
-    assert parsed_post.stock == parsed_get.stock
-    assert parsed_post.is_active == parsed_get.is_active
-    assert parsed_post.price == parsed_get.price
-    assert parsed_post.created_at == parsed_get.created_at
 
 
 """ Check Field name/description (alphanumeric, special-chars) """
