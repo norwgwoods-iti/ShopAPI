@@ -71,13 +71,13 @@ async def test_update_cart_bd_success(
         cart_item=cart_with_one_product,
         payload=payload
     )
-    cart = await read_db_pkey_or_fail(
+    saved_cart = await read_db_pkey_or_fail(
         session=db_session,
         model=CartModel,
         primary_key=cart_with_one_product.id,
     )
-    assert cart.user_id == user.id
-    assert cart.quantity == parsed.quantity == payload["quantity"]
+    assert saved_cart.user_id == user.id
+    assert saved_cart.quantity == parsed.quantity == payload["quantity"]
 
 
 @pytest.mark.update_cart_item

@@ -44,14 +44,14 @@ async def test_post_cart_bd_success(
     )
     (item,) = parsed.items
 
-    cart = await read_db_pkey_or_fail(
+    saved_cart = await read_db_pkey_or_fail(
         session=db_session,
         model=CartModel,
         primary_key=item.id
     )
-    assert cart.user_id == user.id
-    assert cart.product_id == item.product_id == post_cart_payload["product_id"]
-    assert cart.quantity == item.quantity == post_cart_payload["quantity"]
+    assert saved_cart.user_id == user.id
+    assert saved_cart.product_id == item.product_id == post_cart_payload["product_id"]
+    assert saved_cart.quantity == item.quantity == post_cart_payload["quantity"]
 
 
 @pytest.mark.post_cart
