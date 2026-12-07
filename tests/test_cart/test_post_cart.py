@@ -1,11 +1,11 @@
-from decimal import Decimal
 from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shopapi.models import ProductModel
+from shopapi.models import ProductModel, CartModel
 from shopapi.schemas.cart import CartListResponseSchema
 from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail
 from tests.utils.parsing import parse_response_schema
@@ -27,6 +27,28 @@ async def test_post_cart_response_contract(
         schema=StrictCartListResponse
     )
     assert len(parsed.items) > 0
+
+
+@pytest.mark.post_cart
+async def test_post_cart_bd_success(
+        admin_client: AsyncClient,
+        post_cart_payload: dict[str, Any],
+        db_session: AsyncSession,
+        api_path
+):
+    parsed = await add_product_to_cart_parsed(
+        client=admin_client,
+        payload=post_cart_payload,
+        api_path=api_path
+    )
+    (item,) = parsed.items
+    cart = (await db_session.execute(
+        select(CartModel)
+        .where(CartModel.id == item.id)
+    )).scalar_one_or_none()
+    assert cart is not None
+    assert cart.product_id == item.product_id
+    assert cart.quantity == item.quantity
 
 
 @pytest.mark.post_cart
