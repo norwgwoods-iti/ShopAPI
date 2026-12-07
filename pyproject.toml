@@ -11,6 +11,7 @@ dependencies = [
     "asyncpg>=0.32.0",
     "email-validator>=2.3.0",
     "fastapi>=0.162.0",
+    "jinja2>=3.1.6",
     "psycopg[binary]>=3.3.6",
     "pwdlib[argon2]>=0.3.1",
     "pydantic>=2.14.1",
@@ -44,20 +45,27 @@ pythonpath = [".", "src"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 markers= [
-    "negative: negative test",
-    "get_products: get products",
-    "get_product_id: get id product",
-    "post_product: add product",
-    "update_product: update product",
-    "update_product_status: update product status",
-    "delete_product: delete product",
+    "negative: negative-test",
 
-    "auth: authentificate user",
+    "post_category: create-category",
+    "patch_category: update-category",
+    "delete_category: delete-category",
+    "get_categories: get-categories",
+    "get_category: get-id-category",
 
-    "delete_cart_item: delete item in cart",
-    "get_cart: get cart",
-    "post_cart: add product to cart",
-    "update_cart_item: update cart item"
+    "get_products: get-products",
+    "get_product_id: get-id-product",
+    "post_product: create-product",
+    "update_product: update-product",
+    "update_product_status:-update-product-status",
+    "delete_product: delete-product",
+
+    "auth: authentificate-user",
+
+    "delete_cart_item: delete-item-in-cart",
+    "get_cart: get-cart",
+    "post_cart: create-product-to-cart",
+    "update_cart_item: update-cart-item"
 
 ]
 
