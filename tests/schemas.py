@@ -5,6 +5,11 @@ from shopapi.schemas.cart import CartItemResponseSchema, CartListResponseSchema
 from shopapi.schemas.product import ProductResponseSchema, ProductListResponseSchema, ProductStatusUpdateResponseSchema
 
 
+class StrictCategoryResponse(CategoryResponseSchema):
+    model_config = ConfigDict(from_attributes=True, extra='forbid')
+
+
+
 class StrictProductResponse(ProductResponseSchema):
     model_config = ConfigDict(from_attributes=True, extra='forbid')
 
