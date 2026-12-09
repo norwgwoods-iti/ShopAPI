@@ -12,7 +12,7 @@ from tests.utils.parsing import assert_validation_error_detail, assert_exception
 from tests.utils.parsing import parse_response_schema
 
 
-@pytest.mark.get_product_id
+@pytest.mark.get_product_by_id
 async def test_get_product_response_contract(
         auth_client: AsyncClient,
         product: ProductModel,
@@ -26,7 +26,7 @@ async def test_get_product_response_contract(
     )
 
 
-@pytest.mark.get_product_id
+@pytest.mark.get_product_by_id
 async def test_get_product_success_id(
         auth_client: AsyncClient,
         product: ProductModel,
@@ -47,7 +47,7 @@ async def test_get_product_success_id(
     assert parsed.created_at == product.created_at
 
 
-@pytest.mark.get_product_id
+@pytest.mark.get_product_by_id
 async def test_get_product_price_keeps_two_decimals(
         auth_client: AsyncClient,
         product: ProductModel,
@@ -61,7 +61,7 @@ async def test_get_product_price_keeps_two_decimals(
     assert parsed.price.as_tuple().exponent == -2
 
 
-@pytest.mark.get_product_id
+@pytest.mark.get_product_by_id
 async def test_get_product_datetime_is_aware(
         auth_client: AsyncClient,
         product: ProductModel,
@@ -75,7 +75,7 @@ async def test_get_product_datetime_is_aware(
     assert parsed.created_at.tzinfo is not None
 
 
-@pytest.mark.get_product_id
+@pytest.mark.get_product_by_id
 @pytest.mark.negative
 async def test_get_product_incorrect_id(
         auth_client: AsyncClient,
@@ -94,7 +94,7 @@ async def test_get_product_incorrect_id(
     )
 
 
-@pytest.mark.delete_product
+@pytest.mark.get_product_by_id
 @pytest.mark.negative
 @pytest.mark.parametrize(
     "product_id", [
@@ -123,7 +123,8 @@ async def test_get_product_invalid_types_id(
     )
 
 
-""" Authorization Check """
+""" Authorization Test """
+@pytest.mark.get_product_by_id
 @pytest.mark.negative
 async def test_get_product_unauthorized(
         client: AsyncClient,
@@ -140,7 +141,7 @@ async def test_get_product_unauthorized(
     )
 
 
-@pytest.mark.get_product_id
+@pytest.mark.get_product_by_id
 @pytest.mark.negative
 async def test_get_product_invalid_token(
         auth_client: AsyncClient,
@@ -160,7 +161,7 @@ async def test_get_product_invalid_token(
     )
 
 
-@pytest.mark.get_products
+@pytest.mark.get_product_by_id
 async def test_get_product_admin_token(
         admin_client: AsyncClient,
         product: ProductModel,

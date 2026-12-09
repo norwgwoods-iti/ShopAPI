@@ -45,7 +45,7 @@ async def test_get_products_price_keeps_two_decimals(
         assert item.price.as_tuple().exponent == -2
 
 
-@pytest.mark.update_product
+@pytest.mark.get_products
 async def test_get_product_datetime_is_aware(
         auth_client: AsyncClient,
         products: list[ProductModel],
@@ -113,7 +113,7 @@ async def test_get_products_success(
 
 
 @pytest.mark.get_products
-async def test_check_get_hide_product(
+async def test_get_hide_product(
         auth_client: AsyncClient,
         products: list[ProductModel],
         product: ProductModel,
@@ -222,11 +222,11 @@ async def test_get_products_filter_page_have_product(
 @pytest.mark.get_products
 @pytest.mark.parametrize(
         "category_index", [
-        pytest.param(0, id="category-1"),
-        pytest.param(1, id="category-2"),
-        pytest.param(2, id="category-3"),
-        pytest.param(3, id="category-4"),
-        pytest.param(4, id="category-5"),
+            pytest.param(0, id="category-1"),
+            pytest.param(1, id="category-2"),
+            pytest.param(2, id="category-3"),
+            pytest.param(3, id="category-4"),
+            pytest.param(4, id="category-5"),
     ]
 )
 @allure.epic("ShopAPI")
@@ -253,7 +253,6 @@ async def test_get_products_filter_category_id(
             p.id for p in products
             if p.category_id == category_id
         }
-
         logger.info(
             "Категория ID=%s. Ожидаемые ID продуктов: %s",
             category_id,
@@ -271,7 +270,6 @@ async def test_get_products_filter_category_id(
                 "category_id": category_id,
             }
         )
-
         logger.info(
             "GET %s | status_code=%s",
             response.request.url,
@@ -495,7 +493,7 @@ async def test_get_products_sorting(
     assert actual_ids == expected_ids
 
 
-""" Check Field category_id/page/page_size """
+""" Test Field category_id/page/page_size """
 @pytest.mark.get_products
 @pytest.mark.negative
 @pytest.mark.parametrize(
@@ -585,7 +583,7 @@ async def test_get_products_filter_category_page_psize_under_min_value(
     )
 
 
-""" Check Field category_id """
+""" Test Field category_id """
 @pytest.mark.get_products
 @pytest.mark.negative
 async def test_get_products_filter_incorrect_category_id(
@@ -608,7 +606,7 @@ async def test_get_products_filter_incorrect_category_id(
         assert item is None
 
 
-""" Check Field page_size """
+""" Test Field page_size """
 @pytest.mark.get_products
 async def test_get_product_filter_page_size_max(
         auth_client: AsyncClient,
@@ -652,7 +650,7 @@ async def test_get_product_filter_page_size_exceeds_max(
     assert response.status_code == 422
 
 
-""" Check Field min_price/max_price """
+""" Test Field min_price/max_price """
 @pytest.mark.get_products
 @pytest.mark.negative
 @pytest.mark.parametrize(
@@ -700,7 +698,6 @@ async def test_get_product_filter_field_min_max_price_types(
 @pytest.mark.negative
 @pytest.mark.parametrize(
     "filter_price", [
-
             pytest.param("min_price", id="min_price-negative-value"),
 
             pytest.param("max_price", id="max_price-negative-value"),
@@ -721,7 +718,7 @@ async def test_get_products_filter_price_under_min_value(
     assert_validation_error_detail(
         response=response,
         expected_status_code=422,
-        message_error="Input should be greater than or equal to 0",
+        message_error="Input should be greater than 0",
     )
 
 
@@ -774,7 +771,7 @@ async def test_get_product_filter_min_equal_max_price(
     assert set(actual_ids) == set(expected_ids)
 
 
-""" Check Field min_price """
+""" Test Field min_price """
 @pytest.mark.get_products
 async def test_get_product_filter_min_price_min_value(
         auth_client: AsyncClient,
@@ -784,7 +781,7 @@ async def test_get_product_filter_min_price_min_value(
     response = await auth_client.get(
         url=api_path("get_products_list"),
         params={
-            "min_price": 0.00
+            "min_price": 0.01
         }
     )
     parsed = parse_response_schema(
@@ -807,7 +804,7 @@ async def test_get_product_filter_min_price_min_value(
         assert len(parsed.items) == len(expected_ids)
 
 
-""" Check Field max_price """
+""" Test Field max_price """
 @pytest.mark.get_products
 async def test_get_product_max_price_min_value(
         auth_client: AsyncClient,
@@ -817,7 +814,7 @@ async def test_get_product_max_price_min_value(
     response = await auth_client.get(
         url=api_path("get_products_list"),
         params={
-            "max_price": 0.00
+            "max_price": 0.01
         }
     )
     parsed = parse_response_schema(
@@ -1184,7 +1181,7 @@ async def test_get_product_filter_order_invalid_types(
     )
 
 
-""" Authorization Check """
+""" Authorization Test """
 @pytest.mark.get_products
 @pytest.mark.negative
 async def test_get_product_unauthorized(

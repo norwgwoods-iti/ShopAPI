@@ -161,7 +161,7 @@ async def test_update_product_incorrect_id(
     product_id = 9999999
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product_id
         ),
         json={
@@ -184,7 +184,7 @@ async def test_update_product_empty_data(
 ):
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json={}
@@ -196,7 +196,7 @@ async def test_update_product_empty_data(
     )
 
 
-""" Check Field name/description (alphanumeric, special-chars) """
+""" Test Field name/description (alphanumeric, special-chars) """
 #validate
 @pytest.mark.update_product
 @pytest.mark.parametrize(
@@ -226,7 +226,7 @@ async def test_patch_products_name_and_desc_non_alphabetic_chars(
     assert getattr(parsed, field_name) == field_value
 
 
-""" Check Field name/description (number chars) """
+""" Test Field name/description (number chars) """
 @pytest.mark.update_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
@@ -249,7 +249,7 @@ async def test_patch_products_name_and_desc_numeric_values(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -261,7 +261,7 @@ async def test_patch_products_name_and_desc_numeric_values(
     )
 
 
-""" Check Field name/description (any type values) """
+""" Test Field name/description (any type values) """
 @pytest.mark.update_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
@@ -287,7 +287,7 @@ async def test_patch_product_string_fields_invalid_types(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -299,7 +299,7 @@ async def test_patch_product_string_fields_invalid_types(
     )
 
 
-""" Check Field name/category_id/price/stock (None value) """
+""" Test Field name/category_id/price/stock (None value) """
 @pytest.mark.update_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
@@ -321,7 +321,7 @@ async def test_patch_product_none_value_fields(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -333,7 +333,7 @@ async def test_patch_product_none_value_fields(
     )
 
 
-""" Check Field name/description (whitespace for sides) """
+""" Test Field name/description (whitespace for sides) """
 @pytest.mark.update_product
 @pytest.mark.parametrize(
     "field_name", [
@@ -359,7 +359,7 @@ async def test_patch_product_name_and_description_whitespace_sides(
     assert getattr(parsed, field_name) == payload[field_name].strip()
 
 
-""" Check Field name """
+""" Test Field name """
 # length
 @pytest.mark.update_product
 @pytest.mark.parametrize(
@@ -398,7 +398,7 @@ async def test_patch_product_name_exceeds_max_length(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -447,7 +447,7 @@ async def test_patch_product_name_under_min_length(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -490,7 +490,7 @@ async def test_patch_product_name_whitespace_only(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -502,7 +502,7 @@ async def test_patch_product_name_whitespace_only(
     )
 
 
-""" Check Field description """
+""" Test Field description """
 # length
 @pytest.mark.update_product
 @pytest.mark.parametrize(
@@ -541,7 +541,7 @@ async def test_patch_product_description_exceeds_max_length(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -597,7 +597,7 @@ async def test_patch_product_description_none(
     assert parsed.description is None
 
 
-""" Check Field category_id """
+""" Test Field category_id """
 @pytest.mark.update_product
 async def test_patch_product_category_id_success(
         admin_client: AsyncClient,
@@ -642,7 +642,7 @@ async def test_patch_product_category_id_invalid_types(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -666,7 +666,7 @@ async def test_patch_product_category_id_incorrect_value(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -697,7 +697,7 @@ async def test_patch_product_category_id_under_min_value(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -709,7 +709,7 @@ async def test_patch_product_category_id_under_min_value(
     )
 
 
-""" Check Field price """
+""" Test Field price """
 @pytest.mark.update_product
 @pytest.mark.parametrize(
     "price", [
@@ -757,7 +757,7 @@ async def test_patch_product_price_under_min_value(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -790,7 +790,7 @@ async def test_patch_product_price_invalid_string_types(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -822,7 +822,7 @@ async def test_patch_product_price_invalid_any_types(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -833,8 +833,8 @@ async def test_patch_product_price_invalid_any_types(
         message_error="Decimal input should be an integer, float, string or Decimal object"
     )
 
-""" Check Field stock """
 
+""" Test Field stock """
 @pytest.mark.update_product
 async def test_patch_product_stock_success(
         admin_client: AsyncClient,
@@ -879,7 +879,7 @@ async def test_patch_product_stock_invalid_types(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -928,7 +928,7 @@ async def test_patch_product_stock_under_min_value(
     }
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json=payload
@@ -961,7 +961,7 @@ async def test_update_product_invalid_types_product_id(
 ):
     response = await admin_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product_id
         ),
         json={
@@ -975,7 +975,7 @@ async def test_update_product_invalid_types_product_id(
     )
 
 
-""" Authorization Check """
+""" Authorization Test """
 @pytest.mark.update_product
 @pytest.mark.negative
 async def test_update_product_unauthorized(
@@ -985,7 +985,7 @@ async def test_update_product_unauthorized(
 ):
     response = await client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json={
@@ -1010,7 +1010,7 @@ async def test_update_product_invalid_token(
 
     response = await client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json={
@@ -1038,7 +1038,7 @@ async def test_update_product_user_token(
 
     response = await auth_client.patch(
         url=api_path(
-            "patch_product_item",
+            "admin_patch_product_item",
             product_id=product.id
         ),
         json={

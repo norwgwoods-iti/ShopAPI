@@ -16,7 +16,7 @@ async def _delete_product(
         api_path,
 ):
     response = await admin_client.delete(
-        url=api_path("delete_product", product_id=product.id)
+        url=api_path("admin_delete_product", product_id=product.id)
     )
     assert response.status_code == 204, response.text
     assert not response.content, response.content
@@ -34,7 +34,7 @@ async def test_delete_product_success(
         api_path=api_path,
     )
     response_get = await admin_client.get(
-        url=api_path("delete_product", product_id=product.id)
+        url=api_path("get_product_item", product_id=product.id)
     )
     assert response_get.status_code == 404
 
@@ -47,7 +47,7 @@ async def test_delete_product_success(
 
 @pytest.mark.delete_product
 @pytest.mark.negative
-async def test_delete_product_check_db(
+async def test_delete_product_success_db(
         admin_client: AsyncClient,
         product: ProductModel,
         db_session: AsyncSession,
@@ -58,7 +58,7 @@ async def test_delete_product_check_db(
         product=product,
         api_path=api_path,
     )
-    msg = f"ProductModel(id={product.id}) not found in DB"
+    msg = f"Product with id='{product.id}' not found in DB"
     with pytest.raises(
         AssertionError,
         match=re.escape(msg),
@@ -79,7 +79,7 @@ async def test_delete_product_incorrect_id(
 ):
     product_id = 999999
     response = await admin_client.delete(
-        url=api_path("delete_product", product_id=product_id)
+        url=api_path("admin_delete_product", product_id=product_id)
     )
     assert_exception_error_detail(
         response=response,
@@ -108,7 +108,7 @@ async def test_delete_product_id_invalid_types(
         api_path,
 ):
     response = await admin_client.delete(
-        url=api_path("delete_product", product_id=product_id)
+        url=api_path("admin_delete_product", product_id=product_id)
     )
     assert_validation_error_detail(
         response=response,
@@ -117,7 +117,7 @@ async def test_delete_product_id_invalid_types(
     )
 
 
-""" Authorization Check """
+""" Authorization Test """
 @pytest.mark.delete_product
 @pytest.mark.negative
 async def test_delete_product_unauthorized(
@@ -126,7 +126,7 @@ async def test_delete_product_unauthorized(
         api_path,
 ):
     response = await client.delete(
-        url=api_path("delete_product", product_id=product.id)
+        url=api_path("admin_delete_product", product_id=product.id)
     )
     assert_exception_error_detail(
         response=response,
@@ -143,7 +143,7 @@ async def test_delete_product_invalid_token(
         api_path,
 ):
     response = await admin_client.delete(
-        url=api_path("delete_product", product_id=product.id),
+        url=api_path("admin_delete_product", product_id=product.id),
         headers={
             "Authorization": "invalid-token"
         }
@@ -163,7 +163,7 @@ async def test_delete_product_user_token(
         api_path,
 ):
     response = await auth_client.delete(
-        url=api_path("delete_product", product_id=product.id),
+        url=api_path("admin_delete_product", product_id=product.id),
     )
     assert_exception_error_detail(
         response=response,
