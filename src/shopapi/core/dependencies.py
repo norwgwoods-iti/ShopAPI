@@ -86,6 +86,26 @@ class PaginationParams(BaseModel):
 PaginationDep = Annotated[PaginationParams, Depends()]
 
 
+class ProductFilterParams(BaseModel):
+    search: str | None = Query(
+        default=None,
+        min_length=1,
+        max_length=100
+    )
+    min_price: Decimal | None = Query(
+        default=None,
+        gt=0,
+    )
+    max_price: Decimal | None = Query(
+        default=None,
+        gt=0,
+    )
+    sort_by: Literal["price", "name", "created_at"] = "created_at"
+    order: Literal["desc", "asc"] = "desc"
+
+ProductFilterDep = Annotated[ProductFilterParams, Depends()]
+
+
 class CategoryFilterParams(BaseModel):
     search: str | None = Query(
         default=None,
