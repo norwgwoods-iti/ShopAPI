@@ -13,9 +13,10 @@ async def test_isolation_sanity_1(
         admin_client: AsyncClient,
         post_product_payload : dict[str, Any],
         db_session: AsyncSession,
+        api_path
 ):
     response = await admin_client.post(
-        url="/api/v1/products/",
+        url=api_path("admin_post_product"),
         json=post_product_payload
     )
     assert response.status_code == 201

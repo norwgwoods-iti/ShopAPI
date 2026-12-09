@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from shopapi.models import CategoryModel
+
 
 
 def make_category_payload(

@@ -27,9 +27,13 @@ class StrictCategoryListResponse(StrictPaginatedResponse):
 class StrictProductResponse(ProductResponseSchema):
     model_config = ConfigDict(from_attributes=True, extra='forbid')
 
-class StrictProductListResponse(ProductListResponseSchema):
+class StrictProductListResponse(StrictPaginatedResponse):
     items: list[StrictProductResponse]
 
+    model_config = ConfigDict(from_attributes=True, extra='forbid')
+
+
+class StrictProductStatusUpdateResponse(ProductStatusUpdateResponseSchema):
     model_config = ConfigDict(from_attributes=True, extra='forbid')
 
 
@@ -40,12 +44,7 @@ class StrictCartItemResponse(CartItemResponseSchema):
 
 class StrictCartListResponse(CartListResponseSchema):
     items: list[StrictCartItemResponse]
-    model_config = ConfigDict(from_attributes=True, extra='forbid')
 
-
-
-
-class StrictProductStatusUpdateResponse(ProductStatusUpdateResponseSchema):
     model_config = ConfigDict(from_attributes=True, extra='forbid')
 
 

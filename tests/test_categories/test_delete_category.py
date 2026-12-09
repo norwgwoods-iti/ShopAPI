@@ -116,7 +116,7 @@ async def test_delete_category_id_invalid_types(
     )
 
 
-""" Authorization Check """
+""" Authorization Test """
 @pytest.mark.delete_category
 @pytest.mark.negative
 async def test_delete_category_unauthorized(

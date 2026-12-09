@@ -18,7 +18,7 @@ from shopapi.main import app as fastapi_app
 from shopapi.models import CategoryModel, ProductModel, UserModel, CartModel
 from shopapi.models.enums import UserRole
 from tests.utils.payloads import make_cart_payload, make_product_payload, make_update_product_payload, make_category_payload
-from tests.helpers.categories import create_category
+from tests.helpers.categories import create_category, create_list_categories
 from tests.helpers.products import create_product, create_products
 
 
