@@ -296,8 +296,8 @@ async def test_update_cart_id_int_as_str(
     )
 
 
-""" Authorization Check """
-@pytest.mark.get_cart
+""" Authorization Test """
+@pytest.mark.update_cart_item
 @pytest.mark.negative
 async def test_update_cart_unauthorized(
         client: AsyncClient,
@@ -316,7 +316,7 @@ async def test_update_cart_unauthorized(
     )
 
 
-@pytest.mark.get_cart
+@pytest.mark.update_cart_item
 @pytest.mark.negative
 async def test_update_cart_invalid_token(
         auth_client: AsyncClient,
@@ -336,7 +336,7 @@ async def test_update_cart_invalid_token(
     )
 
 
-@pytest.mark.get_cart
+@pytest.mark.update_cart_item
 async def test_update_cart_product_admin_token(
         admin_client: AsyncClient,
         auth_client: AsyncClient,

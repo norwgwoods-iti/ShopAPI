@@ -212,7 +212,7 @@ async def test_post_cart_product_hide(
     )
 
 
-""" Check Field product_id/quantity """
+""" Test Field product_id/quantity """
 #types
 @pytest.mark.post_cart
 @pytest.mark.negative
@@ -294,8 +294,8 @@ async def test_post_cart_field_under_min_value(
     )
 
 
-""" Authorization Check """
-@pytest.mark.get_products
+""" Authorization Test """
+@pytest.mark.post_cart
 @pytest.mark.negative
 async def test_post_cart_unauthorized(
         client: AsyncClient,
@@ -314,7 +314,7 @@ async def test_post_cart_unauthorized(
     )
 
 
-@pytest.mark.get_products
+@pytest.mark.post_cart
 @pytest.mark.negative
 async def test_post_cart_invalid_token(
         auth_client: AsyncClient,
@@ -336,7 +336,7 @@ async def test_post_cart_invalid_token(
     )
 
 
-@pytest.mark.get_products
+@pytest.mark.post_cart
 async def test_post_cart_admin_token(
         admin_client: AsyncClient,
         product: ProductModel,

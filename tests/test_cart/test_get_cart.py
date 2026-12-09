@@ -234,7 +234,7 @@ async def test_get_cart_isolated_between_users(
     assert len(parsed_new_user_cart.items) == 0
 
 
-""" Authorization Check """
+""" Authorization Test1 """
 @pytest.mark.get_cart
 @pytest.mark.negative
 async def test_cart_unauthorized(
