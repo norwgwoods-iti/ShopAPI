@@ -1,14 +1,14 @@
-from fastapi import APIRouter, Query, HTTPException, status, Depends
-from sqlalchemy import select, func
+from fastapi import APIRouter, HTTPException, status, Depends, Path
+from sqlalchemy import select, or_
 from sqlalchemy.exc import IntegrityError
 
-from typing import Literal
-
-from shopapi.core.dependencies import get_current_admin, SessionDep, get_current_user
+from shopapi.core.dependencies import get_current_admin, SessionDep, get_current_user, PaginationDep, \
+    CategoryFilterDep
 from shopapi.models.category import CategoryModel
-from shopapi.schemas.category import CategoryResponseSchema, CategoryListResponseSchema, CategoryCreateSchema, \
+from shopapi.schemas.category import CategoryResponseSchema, CategoryCreateSchema, \
     CategoryUpdateSchema
-
+from shopapi.schemas.pagination import PaginationResponse
+from shopapi.services.categories import list_categories_paginated
 
 
 admin_router = APIRouter(
@@ -28,36 +28,46 @@ async def create_category(
         session: SessionDep,
         form_data: CategoryCreateSchema,
 ):
-    query = select(CategoryModel).where(CategoryModel.name == form_data.name)
-    result = await session.execute(query)
-    category = result.scalars().first()
+    existing_category = (
+        await session.execute(
+            select(CategoryModel)
+            .where(
+                or_(
+                    CategoryModel.name == form_data.name,
+                    CategoryModel.slug == form_data.slug,
+                )
+            )
+        )
+    ).scalar_one_or_none()
 
-    if category:
+    if existing_category:
+        if form_data.name == existing_category.name:
+            msg = f"Category with name='{form_data.name}' already exists"
+        else:
+            msg = f"Category with slug='{form_data.slug}' already exists"
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
-                "message": f"Category {category.name} already exists"
+                "message": msg
             }
         )
-    else:
-        new_category = CategoryModel(**form_data.model_dump())
 
-        session.add(new_category)
+    new_category = CategoryModel(**form_data.model_dump())
+    session.add(new_category)
 
-        try:
-            await session.commit()
-        except IntegrityError:
-            await session.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "message": f"Category {new_category.name} already exists"
-                }
-            )
+    try:
+        await session.commit()
+    except IntegrityError as e:
+        await session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "message": f"Category with name='{form_data.name}' or slug={form_data.slug} already exists"
+            }
+        )from e
+    await session.refresh(new_category)
 
-        await session.refresh(new_category)
-
-        return new_category
+    return new_category
 
 
 @admin_router.patch(
@@ -125,7 +135,6 @@ async def update_category(
                 "message": f"Category with id='{category_id}' not found"
             }
         )
-
     await session.delete(category)
     await session.commit()
 
@@ -141,70 +150,32 @@ router = APIRouter(
 
 @router.get(
     path="/",
-    name="get_categories",
-    response_model=CategoryListResponseSchema,
+    name="get_categories_list",
+    response_model=PaginationResponse[CategoryResponseSchema],
     status_code=status.HTTP_200_OK,
 )
 async def get_categories(
         session: SessionDep,
-        page: int = Query(default=1, ge=1),
-        page_size: int = Query(default=20, ge=1, le=100),
-        search: str | None = Query(default=None, min_length=1, max_length=100),
-        sort_by: Literal["name", "slug"] = "name",
-        order: Literal["asc", "desc"] = "asc",
+        pagination: PaginationDep,
+        filters: CategoryFilterDep,
 ):
-
-    query = (
-        select(CategoryModel)
-    )
-
-    if search is not None:
-        normalized = search.strip()
-        if normalized:
-            query = query.where(
-                CategoryModel.name.ilike(f"%{normalized}%")
-            )
-
-    sort_column = {
-        "name": CategoryModel.name,
-        "slug": CategoryModel.slug,
-    }[sort_by]
-
-    if order == "asc":
-        query = query.order_by(sort_column.asc(), CategoryModel.id.asc())
-    else:
-        query = query.order_by(sort_column.desc(), CategoryModel.id.desc())
-
-    count_query = select(func.count()).select_from(
-        query.order_by(None).subquery()
-    )
-    total = await session.scalar(count_query)
-
-    offset = (page - 1) * page_size
-    query = query.offset(offset).limit(page_size)
-
-    result = await session.scalars(query)
-    items = result.all()
-
-    return CategoryListResponseSchema(
-        total=total or 0,
-        page=page,
-        page_size=page_size,
-        items=items,
+    return await list_categories_paginated(
+        session=session,
+        pagination=pagination,
+        **filters.model_dump(),
     )
 
 
 @router.get(
     path="/{category_id}",
+    name="get_category_by_id",
     response_model=CategoryResponseSchema
 )
 async def get_category(
         session: SessionDep,
-        category_id: int
+        category_id: int = Path(ge=1)
 ):
-
     category = await session.get(CategoryModel, category_id)
-
     if not category:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

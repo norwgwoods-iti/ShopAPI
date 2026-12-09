@@ -13,6 +13,7 @@ from shopapi.core.dependencies import SessionDep
 from shopapi.schemas.pagination import PaginationResponse
 from shopapi.services.orders import calculate_total_amount, list_orders_paginated, validate_order_status_transition, cancel_order
 
+
 admin_router = APIRouter(
     prefix="/admin/orders",
     tags=["Admin-orders"],

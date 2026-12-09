@@ -1,129 +1,32 @@
-from fastapi import HTTPException, APIRouter, Query, status
-from sqlalchemy import select
+from fastapi import HTTPException, APIRouter, Query, status, Depends, Path
 from sqlalchemy.exc import IntegrityError
 
-from typing import Literal
-from decimal import Decimal
-
-from shopapi.core.dependencies import CurrentUserDep, CurrentAdminDep, PaginationDep, SessionDep
-from shopapi.db.pagination import paginate_scalars
+from shopapi.core.dependencies import PaginationDep, SessionDep, get_current_admin, \
+    get_current_user, ProductFilterDep
 from shopapi.models import CategoryModel
 from shopapi.models.product import ProductModel
 from shopapi.schemas.pagination import PaginationResponse
 from shopapi.schemas.product import (ProductResponseSchema, ProductCreateSchema,
                                      ProductUpdateSchema, ProductStatusUpdateResponseSchema, ProductStatusUpdateSchema)
+from shopapi.services.products import list_products_paginated
 
 
-
-router = APIRouter(
-    prefix="/products",
-    tags=["Products"],
+admin_router = APIRouter(
+    prefix="/admin/products",
+    tags=["Admin-products"],
+    dependencies=[Depends(get_current_admin)]
 )
 
 
-@router.get(
-    path="/{product_id}",
-    name="get_product_item",
-    response_model=ProductResponseSchema
-)
-async def get_product(
-        product_id: int,
-        current_user: CurrentUserDep,
-        session: SessionDep
-):
-    product = await session.get(ProductModel, product_id)
-
-    if not product:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "message": f"Product with id='{product_id}' not found",
-            }
-        )
-    return product
-
-
-@router.get(
+@admin_router.post(
     path="/",
-    name="get_products_list",
-    response_model=PaginationResponse[ProductResponseSchema],
-)
-async def get_products(
-        session: SessionDep,
-        current_user: CurrentUserDep,
-        pagination: PaginationDep,
-        category_id: int | None = Query(default=None, ge=1),
-        min_price: Decimal | None = Query(default=None, ge=0),
-        max_price: Decimal | None = Query(default=None, ge=0),
-        search: str | None = Query(default=None, min_length=1, max_length=100),
-        sort_by: Literal["price", "name", "created_at"] = "created_at",
-        order: Literal["desc", "asc"] = "desc",
-):
-    if min_price is not None and max_price is not None:
-        if min_price > max_price:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail={
-                    "message": "The minimum price must be less than the maximum price"
-                }
-            )
-    query = (
-        select(ProductModel)
-        .where(ProductModel.is_active.is_(True))
-    )
-    if category_id is not None:
-        query = query.where(
-            ProductModel.category_id == category_id
-    )
-    if min_price is not None:
-        query = query.where(
-            ProductModel.price >= min_price
-        )
-    if max_price is not None:
-        query = query.where(
-            ProductModel.price <= max_price
-        )
-    if search is not None:
-        normalized = search.strip()
-        if normalized:
-            query = query.where(
-                ProductModel.name.ilike(f"%{normalized}%")
-            )
-    sort_column = {
-        "price": ProductModel.price,
-        "name": ProductModel.name,
-        "created_at": ProductModel.created_at,
-    }[sort_by]
-
-    if order == "asc":
-        query = query.order_by(sort_column.asc(), ProductModel.id.asc())
-    else:
-        query = query.order_by(sort_column.desc(), ProductModel.id.desc())
-
-    items, total = await paginate_scalars(
-        session=session,
-        query=query,
-        pagination=pagination,
-    )
-
-    return PaginationResponse[ProductResponseSchema](
-        total=total,
-        page=pagination.page,
-        page_size=pagination.page_size,
-        items=items,
-    )
-
-
-@router.post(
-    path="/",
-    name="post_product",
+    name="admin_post_product",
     response_model=ProductResponseSchema,
     status_code=status.HTTP_201_CREATED,
 )
 async def create_product(
         product: ProductCreateSchema,
         session: SessionDep,
-        current_admin: CurrentAdminDep,
 ):
     new_product = ProductModel(**product.model_dump())
 
@@ -152,9 +55,9 @@ async def create_product(
     return new_product
 
 
-@router.patch(
+@admin_router.patch(
     path="/{product_id}",
-    name="patch_product_item",
+    name="admin_patch_product_item",
     response_model=ProductResponseSchema,
     status_code=status.HTTP_200_OK,
 )
@@ -162,7 +65,6 @@ async def update_product(
         session: SessionDep,
         product_id: int,
         form_data: ProductUpdateSchema,
-        current_admin: CurrentAdminDep,
 ):
     product = await session.get(ProductModel, product_id)
     if not product:
@@ -209,15 +111,14 @@ async def update_product(
     return product
 
 
-@router.delete(
+@admin_router.delete(
     path="/{product_id}",
-    name="delete_product",
+    name="admin_delete_product",
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def delete_product(
         session: SessionDep,
         product_id: int,
-        current_admin: CurrentAdminDep,
 ):
     product = await session.get(ProductModel, product_id)
     if not product:
@@ -231,9 +132,9 @@ async def delete_product(
     await session.commit()
 
 
-@router.patch(
+@admin_router.patch(
     path="/{product_id}/status",
-    name="patch_product_item_status",
+    name="admin_patch_product_item_status",
     status_code=status.HTTP_200_OK,
     response_model=ProductStatusUpdateResponseSchema,
 )
@@ -241,7 +142,6 @@ async def switch_product_status(
         session: SessionDep,
         product_id: int,
         form_data: ProductStatusUpdateSchema,
-        current_admin: CurrentAdminDep,
 ):
     product = await session.get(ProductModel, product_id)
     if not product:
@@ -255,3 +155,56 @@ async def switch_product_status(
     await session.commit()
 
     return product
+
+
+
+
+router = APIRouter(
+    prefix="/products",
+    tags=["Products"],
+    dependencies=[Depends(get_current_user)]
+)
+
+
+@router.get(
+    path="/{product_id}",
+    name="get_product_item",
+    response_model=ProductResponseSchema
+)
+async def get_product(
+        session: SessionDep,
+        product_id: int = Path(ge=1),
+):
+    product = await session.get(ProductModel, product_id)
+
+    if not product:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "message": f"Product with id='{product_id}' not found",
+            }
+        )
+    return product
+
+
+@router.get(
+    path="/",
+    name="get_products_list",
+    response_model=PaginationResponse[ProductResponseSchema],
+)
+async def get_products(
+        session: SessionDep,
+        pagination: PaginationDep,
+        filters: ProductFilterDep,
+        category_id: int | None = Query(default=None, ge=1),
+):
+    return await list_products_paginated(
+        session=session,
+        pagination=pagination,
+        category_id=category_id,
+        **filters.model_dump(),
+    )
+
+
+
+

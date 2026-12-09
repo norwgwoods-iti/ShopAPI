@@ -12,10 +12,12 @@ from shopapi.models.enums import UserRole
 from shopapi.models.user import UserModel
 from shopapi.schemas.auth import AuthResponseSchema, AuthRequestSchema, TokenResponseSchema
 
+
 router = APIRouter(
     prefix="/auth",
     tags=["Auth"],
 )
+
 
 @router.post(
     path="/register",
