@@ -227,6 +227,11 @@ async def category(db_session: AsyncSession):
 
 
 @pytest_asyncio.fixture()
+async def list_categories(db_session: AsyncSession):
+    return await create_list_categories(db_session)
+
+
+@pytest_asyncio.fixture()
 async def product(
         db_session,
         category
