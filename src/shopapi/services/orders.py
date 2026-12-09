@@ -51,7 +51,7 @@ async def list_orders_paginated(
         user_id: int | None = None,
         date_from: date | None = None,
         date_to: date | None = None,
-        search: str | None,
+        search: str | None = None,
         order_status: OrderStatus | None = None,
         sort_by: Literal["status", "total_amount", "created_at"] = "created_at",
         order: Literal["desc", "asc"] = "desc",
