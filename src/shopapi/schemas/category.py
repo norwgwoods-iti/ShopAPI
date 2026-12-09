@@ -1,29 +1,37 @@
-from pydantic import BaseModel, ConfigDict
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, StringConstraints
+
+
+CategoryName = Annotated[
+    str, StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=200
+    )
+]
+CategorySlug = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=200,
+        pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$",
+    ),
+]
 
 
 class CategoryResponseSchema(BaseModel):
     id:int
-    name:str
-    slug:str
-
-    model_config = ConfigDict(from_attributes=True)
-
-class CategoryListResponseSchema(BaseModel):
-    total: int
-    page:int
-    page_size: int
-    items:list[CategoryResponseSchema]
+    name: CategoryName
+    slug: CategorySlug
 
     model_config = ConfigDict(from_attributes=True)
 
 class CategoryCreateSchema(BaseModel):
-    name: str
-    slug: str
-
-    model_config = ConfigDict(from_attributes=True)
+    name: CategoryName
+    slug: CategorySlug
 
 class CategoryUpdateSchema(BaseModel):
-    name: str | None = None
-    slug: str | None = None
-
-    model_config = ConfigDict(from_attributes=True)
+    name: CategoryName | None = None
+    slug: CategorySlug | None = None
