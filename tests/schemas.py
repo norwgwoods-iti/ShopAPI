@@ -16,6 +16,12 @@ class StrictPaginatedResponse(PaginationResponse):
 class StrictCategoryResponse(CategoryResponseSchema):
     model_config = ConfigDict(from_attributes=True, extra='forbid')
 
+class StrictCategoryListResponse(StrictPaginatedResponse):
+    items: list[StrictCategoryResponse]
+
+    model_config = ConfigDict(from_attributes=True, extra='forbid')
+
+
 
 
 class StrictProductResponse(ProductResponseSchema):
