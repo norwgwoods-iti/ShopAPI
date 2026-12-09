@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shopapi.models import ProductModel, CategoryModel
 from shopapi.schemas.product import ProductResponseSchema, ProductListResponseSchema
 from tests.utils.parsing import parse_response_schema
-from tests.helpers.categories import create_category
 from tests.utils.payloads import make_product_payload
 
 
@@ -48,17 +47,10 @@ async def create_product(
     return product
 
 
-async def create_products(db_session) -> list[ProductModel]:
-    categories = [
-        await create_category(
-            db_session,
-            name=f"Test category {i}",
-            slug=f"test-category-{i}",
-        ) for i in range(1,6)
-    ]
-    db_session.add_all(categories)
-    await db_session.flush()
-
+async def create_products(
+        db_session,
+        categories
+) -> list[ProductModel]:
     specs = [
         ProductSpec(categories[0], "Test product 1", Decimal("1000.00")),
         ProductSpec(categories[1], "Test product 2", Decimal("2000.00")),
@@ -129,7 +121,7 @@ async def post_product_parsed(
         status_code: int = 201,
 ):
     response = await client.post(
-        url=api_path("post_product"),
+        url=api_path("admin_post_product"),
         json=payload
     )
     parsed = parse_response_schema(
@@ -154,7 +146,7 @@ async def patch_product_and_parse(
         for k, v in payload.items()
     }
     response = await client.patch(
-        url=api_path("patch_product_item", product_id=product_id),
+        url=api_path("admin_patch_product_item", product_id=product_id),
         json=json_payload
     )
     return parse_response_schema(
