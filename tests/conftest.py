@@ -243,8 +243,14 @@ async def product(
 
 
 @pytest_asyncio.fixture()
-async def products(db_session: AsyncSession):
-    return await create_products(db_session)
+async def products(
+        db_session: AsyncSession,
+        list_categories: list[CategoryModel],
+):
+    return await create_products(
+        db_session=db_session,
+        categories=list_categories,
+    )
 
 
 """ Payloads fixture """
