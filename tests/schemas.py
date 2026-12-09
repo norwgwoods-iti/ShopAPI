@@ -3,7 +3,14 @@ from pydantic import ConfigDict
 from shopapi.schemas.auth import AuthResponseSchema, TokenResponseSchema
 from shopapi.schemas.cart import CartItemResponseSchema, CartListResponseSchema
 from shopapi.schemas.category import CategoryResponseSchema
-from shopapi.schemas.product import ProductResponseSchema, ProductListResponseSchema, ProductStatusUpdateResponseSchema
+from shopapi.schemas.pagination import PaginationResponse
+from shopapi.schemas.product import ProductResponseSchema, ProductStatusUpdateResponseSchema
+
+
+class StrictPaginatedResponse(PaginationResponse):
+    model_config = ConfigDict(from_attributes=True, extra='forbid')
+
+
 
 
 class StrictCategoryResponse(CategoryResponseSchema):
