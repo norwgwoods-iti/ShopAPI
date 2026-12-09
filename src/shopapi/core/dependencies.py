@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 
 import jwt
 from fastapi import HTTPException, Depends, Query
@@ -85,27 +86,35 @@ class PaginationParams(BaseModel):
 PaginationDep = Annotated[PaginationParams, Depends()]
 
 
+class CategoryFilterParams(BaseModel):
+    search: str | None = Query(
+        default=None,
+        min_length=1,
+        max_length=100
+    )
+    sort_by: Literal["name", "slug"] = "name"
+    order: Literal["asc", "desc"] = "asc"
+
+CategoryFilterDep = Annotated[CategoryFilterParams, Depends()]
+
+
 class OrderFilterParams(BaseModel):
     search: str | None = Query(
         default=None,
         min_length=1,
         max_length=100
     )
-
     order_status: OrderStatus | None = Query(
         default=None,
         alias="status"
     )
-
     date_from: datetime | None = Query(
         default=None,
     )
     date_to: datetime | None = Query(
         default=None,
     )
-
     sort_by: Literal["status", "total_amount", "created_at"] = "created_at"
-
     order: Literal["desc", "asc"] = "desc"
 
 OrderFilterDep = Annotated[OrderFilterParams, Depends()]
