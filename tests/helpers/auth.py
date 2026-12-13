@@ -1,17 +1,28 @@
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from httpx import AsyncClient
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.testing.pickleable import User
+from sqlalchemy.util import await_
 
+from shopapi.core.security import hash_password
+from shopapi.models import UserModel
+from shopapi.models.enums import UserRole
 from shopapi.schemas.auth import AuthResponseSchema, TokenResponseSchema
 from tests.utils.parsing import parse_response_schema
 
 
-def make_random_credentials():
+def make_random_credentials(
+        email: EmailStr | None = None,
+        password: str = "!TestPassword123",
+):
+    if email is None:
+        email = f"test-{uuid4().hex[:8]}@example.ru"
     return {
-        "email": f"test-{uuid4().hex[:8]}@example.ru",
-        "password": "!TestPassword123",
+        "email": email,
+        "password": password,
     }
 
 
