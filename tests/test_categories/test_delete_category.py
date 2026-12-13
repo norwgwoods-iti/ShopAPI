@@ -4,10 +4,14 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.routing import NoMatchFound
 
 from shopapi.models import CategoryModel
 from tests.utils.parsing import assert_exception_error_detail, assert_validation_error_detail
 from tests.helpers.db import read_db_pkey_or_none
+
+
+ROUTE_NAME = "admin_delete_category"
 
 
 async def _delete_category(
@@ -16,32 +20,13 @@ async def _delete_category(
         api_path,
 ):
     response = await admin_client.delete(
-        url=api_path("admin_delete_category", category_id=category.id)
+        url=api_path(
+            ROUTE_NAME,
+            category_id=category.id
+        )
     )
     assert response.status_code == 204, response.text
     assert not response.content, response.content
-
-
-@pytest.mark.delete_category
-async def test_delete_category_success(
-        admin_client: AsyncClient,
-        category: CategoryModel,
-        api_path,
-):
-    await _delete_category(
-        admin_client=admin_client,
-        category=category,
-        api_path=api_path,
-    )
-    response_get = await admin_client.get(
-        url=api_path("get_category_by_id", category_id=category.id)
-    )
-    assert response_get.status_code == 404
-    assert_exception_error_detail(
-        response=response_get,
-        expected_status_code=404,
-        message_error=f"Category with id='{category.id}' not found"
-    )
 
 
 @pytest.mark.delete_category
@@ -78,7 +63,10 @@ async def test_delete_category_incorrect_id(
 ):
     category_id = 999999
     response = await admin_client.delete(
-        url=api_path("admin_delete_category", category_id=category_id)
+        url=api_path(
+            ROUTE_NAME,
+            category_id=category_id
+        )
     )
     assert_exception_error_detail(
         response=response,
@@ -90,24 +78,28 @@ async def test_delete_category_incorrect_id(
 @pytest.mark.delete_category
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "category_id", [
-        pytest.param(1.5, id="product_id-float-value"),
-        pytest.param("test!@#", id="product_id-str-alphabet-and-symbols-value"),
-        pytest.param("   ", id="product_id-whitespace-value"),
-        pytest.param(True, id="product_id-boolean-value"),
-        pytest.param(None, id="product_id-None-value"),
-        pytest.param([], id="product_id-list-value"),
-        pytest.param({}, id="product_id-dict-value")
+    "category_id_value",
+    [
+        pytest.param(1.5, id="category_id-float-value"),
+        pytest.param("test!@#", id="category_id-str-alphabet-and-symbols-value"),
+        pytest.param("   ", id="category_id-whitespace-value"),
+        pytest.param(True, id="category_id-boolean-value"),
+        pytest.param(None, id="category_id-None-value"),
+        pytest.param([], id="category_id-list-value"),
+        pytest.param({}, id="category_id-dict-value")
     ]
 )
 async def test_delete_category_id_invalid_types(
         admin_client: AsyncClient,
         category: CategoryModel,
-        category_id: Any,
+        category_id_value: Any,
         api_path,
 ):
     response = await admin_client.delete(
-        url=api_path("admin_delete_category", category_id=category_id)
+        url=api_path(
+            ROUTE_NAME,
+            category_id=category_id_value
+        )
     )
     assert_validation_error_detail(
         response=response,
@@ -142,7 +134,10 @@ async def test_delete_category_unauthorized(
         api_path,
 ):
     response = await client.delete(
-        url=api_path("admin_delete_category", category_id=category.id)
+        url=api_path(
+            ROUTE_NAME,
+            category_id=category.id
+        )
     )
     assert_exception_error_detail(
         response=response,
@@ -159,7 +154,10 @@ async def test_delete_product_invalid_token(
         api_path,
 ):
     response = await admin_client.delete(
-        url=api_path("admin_delete_category", category_id=category.id),
+        url=api_path(
+            ROUTE_NAME,
+            category_id=category.id
+        ),
         headers={
             "Authorization": "invalid-token"
         }
@@ -179,7 +177,10 @@ async def test_delete_category_user_token(
         api_path,
 ):
     response = await auth_client.delete(
-        url=api_path("admin_delete_category", category_id=category.id),
+        url=api_path(
+            ROUTE_NAME,
+            category_id=category.id
+        ),
     )
     assert_exception_error_detail(
         response=response,

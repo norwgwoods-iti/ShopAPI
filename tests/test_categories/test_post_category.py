@@ -12,6 +12,8 @@ from tests.schemas import StrictCategoryResponse
 from tests.helpers.db import read_db_pkey_or_none
 
 
+ROUTE_NAME = "admin_post_category"
+
 
 async def _add_category_parsed(
         client: AsyncClient,
@@ -22,7 +24,7 @@ async def _add_category_parsed(
         status_code: int = 201,
 ):
     response = await client.post(
-        url=api_path("admin_post_category"),
+        url=api_path(ROUTE_NAME),
         json=payload,
     )
     parsed = parse_response_schema(
@@ -87,7 +89,8 @@ async def test_post_category_success_db(
 @pytest.mark.post_category
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "name_value", [
+    "name_value",
+    [
         pytest.param(123, id="name-integer-value"),
         pytest.param(12.3, id="name-float-value"),
         pytest.param(True, id="name-boolean-value"),
@@ -107,7 +110,7 @@ async def test_post_category_name_invalid_types(
         "name": name_value,
     }
     response = await admin_client.post(
-        url=api_path("admin_post_category"),
+        url=api_path(ROUTE_NAME),
         json=payload,
     )
     assert_validation_error_detail(
@@ -119,14 +122,15 @@ async def test_post_category_name_invalid_types(
 
 @pytest.mark.post_category
 @pytest.mark.parametrize(
-    "name_value", [
+    "name_value",
+    [
         pytest.param("123", id="name-str-numeric"),
         pytest.param("null", id="name-str-json-none"),
         pytest.param("Test Category 2026", id="name-alphanumeric"),
         pytest.param("T%$est_C@tegor1!", id="name-special-chats"),
     ]
 )
-async def test_post_category_name_alphabetic_chars(
+async def test_post_category_name_non_alphabetic_chars(
         admin_client: AsyncClient,
         post_category_payload: dict[str, Any],
         api_path,
@@ -146,7 +150,8 @@ async def test_post_category_name_alphabetic_chars(
 """ Test Field slug """
 @pytest.mark.post_category
 @pytest.mark.parametrize(
-    "slug_value", [
+    "slug_value",
+    [
         pytest.param("123", id="slug-str-numeric"),
         pytest.param("null", id="slug-str-json-none"),
         pytest.param("slug2026", id="slug-alphanumeric"),
@@ -182,7 +187,7 @@ async def test_post_category_slug_special_chars(
         "slug": "slug!@#$%^&*()_+",
     }
     response = await admin_client.post(
-        url=api_path("admin_post_category"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -195,7 +200,8 @@ async def test_post_category_slug_special_chars(
 @pytest.mark.post_category
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "slug_value", [
+    "slug_value",
+    [
         pytest.param(12.3, id="slug-int-value"),
         pytest.param(True, id="slug-bool-value"),
         pytest.param(None, id="slug-none-value"),
@@ -214,7 +220,7 @@ async def test_post_category_slug_invalid_types(
         "slug": slug_value
     }
     response = await admin_client.post(
-        url=api_path("admin_post_category"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -228,7 +234,8 @@ async def test_post_category_slug_invalid_types(
 @pytest.mark.post_category
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "field_changed, field_const, field_value", [
+    "field_changed, field_const, field_value",
+    [
         pytest.param("slug", "name", "test-category-slug", id="another-slug"),
         pytest.param("name", "slug", "Test Category Name", id="another-name"),
     ]
@@ -251,7 +258,7 @@ async def test_post_category_name_and_slug_same_value(
         field_changed: field_value,
     }
     response_post_second = await admin_client.post(
-        url=api_path("admin_post_category"),
+        url=api_path(ROUTE_NAME),
         json=payload_second,
     )
     assert_exception_error_detail(
@@ -283,17 +290,17 @@ async def test_post_category_name_and_slug_whitespace_sides(
 
 """ Test Field name/slug (min length) """
 @pytest.mark.post_category
-@pytest.mark.post_category
 @pytest.mark.parametrize(
-    "field_name, field_value", [
-        pytest.param("name", "n", id="name-min-length"),
-        pytest.param("name", "na", id="name-exceed-min-length"),
+    "field_name, field_value",
+    [
+        pytest.param("name", "a", id="name-min-length"),
+        pytest.param("name", "a" * 2, id="name-exceed-min-length"),
 
-        pytest.param("slug", "n", id="slug-min-length"),
-        pytest.param("slug", "na", id="slug-exceed-min-length"),
+        pytest.param("slug", "a", id="slug-min-length"),
+        pytest.param("slug", "a" * 2, id="slug-exceed-min-length"),
     ]
 )
-async def test_post_product_name_min_length(
+async def test_post_category_name_min_length(
         admin_client: AsyncClient,
         post_category_payload: dict[str, Any],
         api_path,
@@ -316,7 +323,8 @@ async def test_post_product_name_min_length(
 @pytest.mark.post_category
 @pytest.mark.negative
 @pytest.mark.parametrize(
-       "field_name, field_value", [
+       "field_name, field_value",
+    [
             pytest.param( "name","   ", id="name-whitespace-value"),
             pytest.param("name","", id="name-empty-value"),
 
@@ -336,7 +344,7 @@ async def test_post_category_name_slug_whitespace_values(
         field_name: field_value,
     }
     response = await admin_client.post(
-        url=api_path("admin_post_category"),
+        url=api_path(ROUTE_NAME),
         json=payload,
     )
     assert_validation_error_detail(
@@ -349,7 +357,8 @@ async def test_post_category_name_slug_whitespace_values(
 """ Test Field name/slug (max length) """
 @pytest.mark.post_category
 @pytest.mark.parametrize(
-    "field_name, field_value", [
+    "field_name, field_value",
+    [
         pytest.param("name","n" * 199,id="name-under-max-length"),
         pytest.param("name","n" * 200,id="name-max-length"),
 
@@ -380,7 +389,8 @@ async def test_post_category_name_slug_max_length(
 @pytest.mark.post_category
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "field_name", [
+    "field_name",
+    [
         pytest.param( "name", id="name-exceeds-max-length"),
         pytest.param( "slug", id="slug-exceeds-max-length"),
     ]
@@ -393,10 +403,10 @@ async def test_post_category_fields_exceeds_max_length(
 ):
     payload = {
         **post_category_payload,
-        field_name: "s" * 201,
+        field_name: "a" * 201,
     }
     response = await admin_client.post(
-        url=api_path("admin_post_category"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -415,7 +425,7 @@ async def test_post_category_unauthorized(
         api_path,
 ):
     response = await client.post(
-        url=api_path("admin_post_category"),
+        url=api_path(ROUTE_NAME),
         json=post_category_payload
     )
     assert_exception_error_detail(
@@ -433,7 +443,7 @@ async def test_post_category_invalid_token(
         api_path
 ):
     response = await client.post(
-        url=api_path("admin_post_category"),
+        url=api_path(ROUTE_NAME),
         headers={
             "Authorization": "invalid-token",
         },
@@ -454,7 +464,7 @@ async def test_post_category_user_token(
         api_path,
 ):
     response = await auth_client.post(
-        url=api_path("admin_post_category"),
+        url=api_path(ROUTE_NAME),
         json=post_category_payload
     )
     assert_exception_error_detail(
