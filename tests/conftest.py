@@ -280,6 +280,11 @@ def post_cart_payload(product: ProductModel):
     )
 
 
+@pytest.fixture
+def update_cart_payload(product: ProductModel):
+    return make_update_cart_item_payload()
+
+
 """ Create Cart """
 @pytest_asyncio.fixture()
 async def cart_with_one_product(
