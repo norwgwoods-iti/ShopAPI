@@ -1,8 +1,15 @@
+from typing import Any
+
+from httpx import AsyncClient
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import uuid4
 
 from shopapi.models import CategoryModel
+from shopapi.schemas.category import CategoryResponseSchema
 from tests.utils.payloads import make_category_payload
+from tests.utils.parsing import parse_response_schema
+
 
 
 
@@ -58,3 +65,26 @@ async def get_category_parsed(
         expected_status_code=status_code
     )
     return parsed
+
+
+async def patch_category_parsed(
+        client: AsyncClient,
+        api_path,
+        *,
+        category_id: int = 1,
+        payload: dict[str, Any],
+        schema: type[BaseModel] = CategoryResponseSchema,
+        status_code: int = 200,
+):
+    response = await client.patch(
+        url=api_path(
+            "admin_patch_category",
+            category_id=category_id
+        ),
+        json=payload,
+    )
+    return parse_response_schema(
+        response=response,
+        schema=schema,
+        expected_status_code=status_code
+    )
