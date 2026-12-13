@@ -14,6 +14,17 @@ def make_category_payload(
     }
 
 
+def make_update_category_payload(
+        *,
+        name: str = "Test Update Category",
+        slug: str = "test-update-category",
+) -> dict:
+    return {
+        "name": name,
+        "slug": slug,
+    }
+
+
 def make_cart_payload(
         *,
         product_id: int,
