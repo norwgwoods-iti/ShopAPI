@@ -123,6 +123,23 @@ async def test_get_product_invalid_types_id(
     )
 
 
+@pytest.mark.get_product_by_id
+@pytest.mark.negative
+async def test_get_product_without_id(
+        auth_client: AsyncClient,
+        product: ProductModel,
+        api_path,
+):
+    msg = 'No route exists for name "get_product_item" and params "".'
+    with pytest.raises(
+        NoMatchFound,
+        match=msg,
+    ):
+        await auth_client.get(
+            url=api_path(ROUTE_NAME)
+        )
+
+
 """ Authorization Test """
 @pytest.mark.get_product_by_id
 @pytest.mark.negative
