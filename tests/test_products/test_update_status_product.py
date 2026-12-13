@@ -1,13 +1,18 @@
+import re
 from typing import Any
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.routing import NoMatchFound
 
 from shopapi.models import ProductModel
 from shopapi.schemas.product import ProductStatusUpdateResponseSchema
 from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail, parse_response_schema
 from tests.schemas import StrictProductStatusUpdateResponse
+
+
+ROUTE_NAME = "admin_patch_product_item_status"
 
 
 @pytest.mark.update_product_status
@@ -20,7 +25,10 @@ async def test_update_status_product_response_contract(
         "is_active": False,
     }
     response_patch = await admin_client.patch(
-        url=api_path("admin_patch_product_item_status", product_id=product.id),
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product.id
+    ),
         json=payload,
     )
     parse_response_schema(
@@ -41,7 +49,10 @@ async def test_update_status_product_false(
         "is_active": False,
     }
     response_patch = await admin_client.patch(
-        url=api_path("admin_patch_product_item_status", product_id=product.id),
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product.id
+        ),
         json=payload,
     )
     parsed = parse_response_schema(
@@ -74,7 +85,10 @@ async def test_update_status_product_true(
         "is_active": True,
     }
     response_patch = await admin_client.patch(
-        url=api_path("admin_patch_product_item_status", product_id=product.id),
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product.id
+        ),
         json=payload,
     )
     parsed = parse_response_schema(
@@ -94,7 +108,8 @@ async def test_update_status_product_true(
 @pytest.mark.update_product_status
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "is_active_value", [
+    "is_active_value",
+    [
         pytest.param("invalid-active", id="is_active-str-value"),
         pytest.param("!@#$", id="is_active-special-chars-value"),
         pytest.param("  ", id="is_active-whitespace-value"),
@@ -113,7 +128,10 @@ async def test_update_status_product_invalid_payload(
         "is_active": is_active_value,
     }
     response = await admin_client.patch(
-        url=api_path("admin_patch_product_item_status", product_id=product.id),
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product.id
+        ),
         json=payload,
     )
     assert_validation_error_detail(
@@ -126,7 +144,8 @@ async def test_update_status_product_invalid_payload(
 @pytest.mark.update_product_status
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "product_id_value", [
+    "product_id_value",
+    [
         pytest.param(1.5, id="product_id-float-value"),
         pytest.param("test!@#", id="product_id-str-alphabet-and-symbols-value"),
         pytest.param("   ", id="product_id-whitespace-value"),
@@ -143,7 +162,10 @@ async def test_update_status_invalid_types_product_id(
         product_id_value: Any,
 ):
     response = await admin_client.patch(
-        url=api_path("admin_patch_product_item_status", product_id=product_id_value),
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product_id_value
+        ),
         json={
             "is_active": False
         }
@@ -185,7 +207,10 @@ async def test_update_status_unauthorize(
     await db_session.commit()
 
     response = await client.patch(
-        url=api_path("admin_patch_product_item_status", product_id=product.id),
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product.id
+        ),
         json={
             "is_active": True
         }
@@ -209,7 +234,10 @@ async def test_update_status_invalid_token(
     await db_session.commit()
 
     response = await client.patch(
-        url=api_path("admin_patch_product_item_status", product_id=product.id),
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product.id
+        ),
         headers={
             "Authorization": "invalid-token",
         },
@@ -236,7 +264,10 @@ async def test_update_status_with_user_token(
     await db_session.commit()
 
     response = await auth_client.patch(
-        url=api_path("admin_patch_product_item_status", product_id=product.id),
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product.id
+        ),
         json={
             "is_active": True
         }

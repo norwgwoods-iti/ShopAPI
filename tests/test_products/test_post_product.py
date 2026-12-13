@@ -17,6 +17,8 @@ from tests.schemas import StrictProductResponse
 from tests.helpers.db import read_db_pkey_or_none
 
 
+ROUTE_NAME = "admin_post_product"
+
 
 @pytest.mark.post_product
 async def test_post_product_response_contract(
@@ -152,7 +154,7 @@ async def test_post_product_success_payload(
         pytest.param("description", "Test D@!es%cription_Pr@duct !", id="description-special-chars"),
     ]
 )
-async def test_post_products_name_and_desc_non_alphabetic_chars(
+async def test_post_product_name_and_desc_non_alphabetic_chars(
         admin_client: AsyncClient,
         post_product_payload: dict[str, Any],
         api_path,
@@ -175,7 +177,8 @@ async def test_post_products_name_and_desc_non_alphabetic_chars(
 @pytest.mark.post_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "field_name, field_value", [
+    "field_name, field_value",
+    [
         pytest.param("name", 123, id="name-integer-value"),
         pytest.param("name", 12.3, id="name-float-value"),
 
@@ -195,7 +198,7 @@ async def test_post_products_name_and_desc_numeric_values(
         field_name : field_value
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -209,7 +212,8 @@ async def test_post_products_name_and_desc_numeric_values(
 @pytest.mark.post_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "field_name, field_values", [
+    "field_name, field_values",
+    [
         pytest.param("name", None, id="name-None-type"),
         pytest.param("name", [], id="name-list-type"),
         pytest.param("name", {}, id="name-dict-type"),
@@ -232,7 +236,7 @@ async def test_post_product_string_fields_invalid_types(
         field_name: field_values,
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -267,9 +271,10 @@ async def test_post_product_name_and_description_whitespace_sides(
 # length
 @pytest.mark.post_product
 @pytest.mark.parametrize(
-    "name_values", [
-        "n" * 199,
-        "n" * 200
+    "name_values",
+    [
+        pytest.param("a" * 199, id="name-under-max-length"),
+        pytest.param("a" * 200, id="name-max-length"),
     ]
 )
 async def test_post_product_name_max_length(
@@ -299,10 +304,10 @@ async def test_post_product_name_exceeds_max_length(
 ):
     payload = {
         **post_product_payload,
-        "name": "s" * 201,
+        "name": "a" * 201,
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -314,9 +319,10 @@ async def test_post_product_name_exceeds_max_length(
 
 @pytest.mark.post_product
 @pytest.mark.parametrize(
-    "name_values", [
-        "n",
-        "na"
+    "name_values",
+    [
+        pytest.param("a", id="name-min-value"),
+        pytest.param("aa", id="name-exceed-min-value"),
     ]
 )
 async def test_post_product_name_min_length(
@@ -356,7 +362,7 @@ async def test_post_product_name_whitespace_values(
         "name": name_value,
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload,
     )
     assert_validation_error_detail(
@@ -370,27 +376,28 @@ async def test_post_product_name_whitespace_values(
 # length
 @pytest.mark.post_product
 @pytest.mark.parametrize(
-    "description_values", [
-        "d" * 2999,
-        "d" * 3000
+    "description_value",
+    [
+        pytest.param("a" * 2999, id="description-under-max-length"),
+        pytest.param("a" * 3000, id="description-max-length"),
     ]
 )
 async def test_post_product_description_max_length(
         admin_client: AsyncClient,
         post_product_payload: dict[str, Any],
         api_path,
-        description_values: str
+        description_value: str
 ):
     payload = {
         **post_product_payload,
-        "description": description_values,
+        "description": description_value,
     }
     parsed = await post_product_parsed(
         client=admin_client,
         api_path=api_path,
         payload=payload
     )
-    assert parsed.description == description_values
+    assert parsed.description == description_value
 
 
 @pytest.mark.post_product
@@ -402,10 +409,10 @@ async def test_post_product_description_exceeds_max_length(
 ):
     payload = {
         **post_product_payload,
-        "description": "d" * 3001,
+        "description": "a" * 3001,
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -414,23 +421,30 @@ async def test_post_product_description_exceeds_max_length(
         message_error="String should have at most 3000 characters",
     )
 
-
 @pytest.mark.post_product
+@pytest.mark.parametrize(
+    "description_value",
+    [
+        pytest.param("a", id="description-min-value"),
+        pytest.param("aa", id="description-exceed-min-value"),
+    ]
+)
 async def test_post_product_description_min_length(
         admin_client: AsyncClient,
         post_product_payload: dict[str, Any],
+        description_value: Literal["a", "aa"],
         api_path
 ):
     payload = {
         **post_product_payload,
-        "description": "d",
+        "description": description_value,
     }
     parsed = await post_product_parsed(
         client=admin_client,
         api_path=api_path,
         payload=payload
     )
-    assert parsed.description == payload["description"]
+    assert parsed.description == description_value
 
 
 @pytest.mark.post_product
@@ -484,7 +498,8 @@ async def test_post_product_category_id_success(
 @pytest.mark.post_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "category_id_value", [
+    "category_id_value",
+    [
         pytest.param(12.3, id="category_id-float-value"),
         pytest.param("123", id="category_id-str-numeric-value"),
         pytest.param("test!@#", id="category_id-str-value"),
@@ -505,7 +520,7 @@ async def test_post_product_category_id_invalid_types(
         "category_id": category_id_value
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -517,7 +532,8 @@ async def test_post_product_category_id_invalid_types(
 @pytest.mark.post_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "category_id_value", [
+    "category_id_value",
+    [
         pytest.param("", id="category_id-empty-value"),
         pytest.param("   ", id="category_id-whitespace-value"),
     ]
@@ -533,7 +549,7 @@ async def test_post_product_category_id_whitespace_values(
         "category_id": category_id_value
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -555,7 +571,7 @@ async def test_post_product_category_id_incorrect_value(
         "category_id": 99999
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_exception_error_detail(
@@ -584,7 +600,7 @@ async def test_post_product_category_id_under_min_value(
         "category_id": category_id_value
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -660,7 +676,7 @@ async def test_post_product_price_under_min_value(
         "price": price_value
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -691,7 +707,7 @@ async def test_post_product_price_invalid_string_types(
         "price": price_value
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -722,7 +738,7 @@ async def test_post_product_price_invalid_any_types(
         "price": price_value
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -778,7 +794,7 @@ async def test_post_product_stock_invalid_types(
         "stock": stock_value
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -825,7 +841,7 @@ async def test_post_product_stock_under_min_value(
         "stock": -1
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -886,7 +902,7 @@ async def test_post_product_is_active_invalid_to_interpret(
         "is_active": is_active_value
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -917,7 +933,7 @@ async def test_post_product_is_active_invalid_any_types(
         "is_active": is_active_value
     }
     response = await admin_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -936,7 +952,7 @@ async def test_post_product_unauthorized(
         api_path,
 ):
     response = await client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=post_product_payload
     )
     assert_exception_error_detail(
@@ -954,7 +970,7 @@ async def test_post_product_invalid_token(
         api_path
 ):
     response = await client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         headers={
             "Authorization": "invalid-token",
         },
@@ -975,7 +991,7 @@ async def test_post_product_user_token(
         api_path,
 ):
     response = await auth_client.post(
-        url=api_path("admin_post_product"),
+        url=api_path(ROUTE_NAME),
         json=post_product_payload
     )
     assert_exception_error_detail(

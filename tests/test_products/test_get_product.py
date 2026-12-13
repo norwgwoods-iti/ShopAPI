@@ -1,8 +1,9 @@
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 from decimal import Decimal
 from httpx import AsyncClient
+from starlette.routing import NoMatchFound
 
 from tests.schemas import StrictProductResponse
 from tests.helpers.products import get_product_parsed
@@ -10,6 +11,9 @@ from tests.helpers.products import get_product_parsed
 from shopapi.models import ProductModel
 from tests.utils.parsing import assert_validation_error_detail, assert_exception_error_detail
 from tests.utils.parsing import parse_response_schema
+
+
+ROUTE_NAME = "get_product_item"
 
 
 @pytest.mark.get_product_by_id
@@ -83,9 +87,11 @@ async def test_get_product_incorrect_id(
         api_path,
 ):
     product_id = 9999999
-
     response = await auth_client.get(
-        url=api_path("get_product_item", product_id=product_id),
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product_id
+        ),
     )
     assert_exception_error_detail(
         response=response,
@@ -97,7 +103,8 @@ async def test_get_product_incorrect_id(
 @pytest.mark.get_product_by_id
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "product_id", [
+    "product_id",
+    [
         pytest.param(1.5, id="product_id-float-value"),
         pytest.param("test!@#", id="product_id-str-alphabet-and-symbols-value"),
         pytest.param("   ", id="product_id-whitespace-value"),
@@ -114,7 +121,10 @@ async def test_get_product_invalid_types_id(
         api_path,
 ):
     response = await admin_client.get(
-        url=api_path("get_product_item", product_id=product_id),
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product_id
+        ),
     )
     assert_validation_error_detail(
         response=response,
@@ -149,7 +159,10 @@ async def test_get_product_unauthorized(
         api_path,
 ):
     response = await client.get(
-        url=api_path("get_product_item", product_id=product.id),
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product.id
+        ),
     )
     assert_exception_error_detail(
         response=response,
@@ -166,7 +179,10 @@ async def test_get_product_invalid_token(
         api_path,
 ):
     response = await auth_client.get(
-        url=api_path("get_product_item", product_id=product.id),
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product.id
+        ),
         headers={
             "Authorization": "invalid-token"
         }
@@ -185,7 +201,10 @@ async def test_get_product_admin_token(
         api_path,
 ):
     response = await admin_client.get(
-        url=api_path("get_product_item", product_id=product.id),
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product.id
+        ),
     )
     parse_response_schema(
         response=response,

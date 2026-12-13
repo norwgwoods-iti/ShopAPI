@@ -1,15 +1,20 @@
+import re
 from decimal import Decimal
 from typing import Any, Literal
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.routing import NoMatchFound
 
 from shopapi.models import ProductModel, CategoryModel
 from tests.utils.parsing import assert_exception_error_detail, assert_validation_error_detail
-from tests.helpers.products import patch_product_and_parse, get_product_parsed
+from tests.helpers.products import patch_product_and_parse
 from tests.schemas import StrictProductResponse
 from tests.helpers.db import read_db_pkey_or_none
+
+
+ROUTE_NAME = "admin_patch_product_item"
 
 
 @pytest.mark.update_product
@@ -122,11 +127,11 @@ async def test_update_product_datetime_is_aware(
 @pytest.mark.parametrize(
     "payload_field, payload_value",
     [
-        ("name", "Test Update Product"),
-        ("description", "Test Update Product"),
-        ("category_id", 2),
-        ("price","900.10"),
-        ("stock", 27),
+        pytest.param("name", "Test Update Product", id="name-value"),
+        pytest.param("description", "Test Update Product", id="description-value"),
+        pytest.param("category_id", 2, id="category_id-value"),
+        pytest.param("price","900.10", id="price-value"),
+        pytest.param("stock", 27, id="stock-value"),
     ]
 )
 async def test_update_field(
@@ -161,7 +166,7 @@ async def test_update_product_incorrect_id(
     product_id = 9999999
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product_id
         ),
         json={
@@ -184,7 +189,7 @@ async def test_update_product_empty_data(
 ):
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json={}
@@ -200,7 +205,8 @@ async def test_update_product_empty_data(
 #validate
 @pytest.mark.update_product
 @pytest.mark.parametrize(
-    "field_name, field_value", [
+    "field_name, field_value",
+        [
         pytest.param("name", "Test Product 2026", id="name-alphanumeric"),
         pytest.param("name", "T%$est_Pr@duct !", id="name-special-chars"),
         pytest.param("description", "Description Product 2026", id="description-alphanumeric"),
@@ -230,7 +236,8 @@ async def test_patch_products_name_and_desc_non_alphabetic_chars(
 @pytest.mark.update_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "field_name, field_value", [
+    "field_name, field_value",
+    [
         pytest.param("name", 123, id="name-integer-value"),
         pytest.param("name", 12.3, id="name-float-value"),
         pytest.param("description", 123, id="description-integer-value"),
@@ -249,7 +256,7 @@ async def test_patch_products_name_and_desc_numeric_values(
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -265,7 +272,8 @@ async def test_patch_products_name_and_desc_numeric_values(
 @pytest.mark.update_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "field_name, field_value", [
+    "field_name, field_value",
+    [
         pytest.param("name", [], id="name-list-type"),
         pytest.param("name", {}, id="name-dict-type"),
         pytest.param("name", True, id="name-boolean-type"),
@@ -287,7 +295,7 @@ async def test_patch_product_string_fields_invalid_types(
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -303,11 +311,12 @@ async def test_patch_product_string_fields_invalid_types(
 @pytest.mark.update_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "field_name", [
-        "name",
-        "category_id",
-        "price",
-        "stock",
+    "field_name",
+    [
+        pytest.param("name", id="name-field"),
+        pytest.param("category_id", id="category_id-field"),
+        pytest.param("price", id="price-field"),
+        pytest.param("stock", id="stock-field"),
     ]
 )
 async def test_patch_product_none_value_fields(
@@ -321,7 +330,7 @@ async def test_patch_product_none_value_fields(
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -336,9 +345,10 @@ async def test_patch_product_none_value_fields(
 """ Test Field name/description (whitespace for sides) """
 @pytest.mark.update_product
 @pytest.mark.parametrize(
-    "field_name", [
-        "name",
-        "description",
+    "field_name",
+    [
+        pytest.param("name", id="name-field"),
+        pytest.param("description", id="description-field"),
     ]
 )
 async def test_patch_product_name_and_description_whitespace_sides(
@@ -364,8 +374,8 @@ async def test_patch_product_name_and_description_whitespace_sides(
 @pytest.mark.update_product
 @pytest.mark.parametrize(
     "name_values", [
-        "n" * 199,
-        "n" * 200
+        pytest.param("a" * 199, id="name-under-max-value"),
+        pytest.param("a" * 200, id="name-max-value"),
     ]
 )
 async def test_patch_product_name_max_length(
@@ -398,7 +408,7 @@ async def test_patch_product_name_exceeds_max_length(
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -412,10 +422,12 @@ async def test_patch_product_name_exceeds_max_length(
 
 @pytest.mark.update_product
 @pytest.mark.parametrize(
-    "name_value", [
-        "n",
-        "na"
+    "name_value",
+    [
+        pytest.param("a", id="name-min-length"),
+        pytest.param("aa", id="name-exceed-min-length"),
     ]
+
 )
 async def test_patch_product_name_min_length(
         admin_client: AsyncClient,
@@ -447,7 +459,7 @@ async def test_patch_product_name_under_min_length(
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -490,7 +502,7 @@ async def test_patch_product_name_whitespace_only(
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -506,9 +518,10 @@ async def test_patch_product_name_whitespace_only(
 # length
 @pytest.mark.update_product
 @pytest.mark.parametrize(
-    "description_value", [
-        "d" * 2999,
-        "d" * 3000
+    "description_value",
+    [
+        pytest.param("a" * 2999, id="description-under-max-length"),
+        pytest.param("a" * 3000, id="description-max-length"),
     ]
 )
 async def test_patch_product_description_max_length(
@@ -541,7 +554,7 @@ async def test_patch_product_description_exceeds_max_length(
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -560,7 +573,7 @@ async def test_patch_product_description_min_length(
         api_path,
 ):
     payload = {
-        "description": "d",
+        "description": "a",
     }
     parsed = await patch_product_and_parse(
         client=admin_client,
@@ -574,9 +587,9 @@ async def test_patch_product_description_min_length(
 @pytest.mark.update_product
 @pytest.mark.parametrize(
     "description_value", [
-        "",
-        "   ",
-        None
+        pytest.param("", id="description-str-empty-value"),
+        pytest.param("   ", id="description-whitespace-value"),
+        pytest.param(None, id="description-none-value"),
     ]
 )
 async def test_patch_product_description_none(
@@ -602,8 +615,8 @@ async def test_patch_product_description_none(
 async def test_patch_product_category_id_success(
         admin_client: AsyncClient,
         products: list[ProductModel],
-        api_path,
         category: CategoryModel,
+        api_path,
 ):
     payload = {
         "category_id": products[1].category_id
@@ -620,29 +633,31 @@ async def test_patch_product_category_id_success(
 @pytest.mark.update_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "category_id", [
-        1.5,
-        "1",
-        "test!@#",
-        "",
-        "   ",
-        True,
-        [],
-        {}
+    "category_id_value",
+    [
+        pytest.param(12.3, id="category_id-float-value"),
+        pytest.param("123", id="category_id-str-numeric-value"),
+        pytest.param("!@#$", id="category_id-str-value"),
+        pytest.param("", id="category_id-str-empty-value"),
+        pytest.param("   ", id="category_id-whitespace-value"),
+        pytest.param(True, id="category_id-bool-value"),
+        pytest.param([], id="category_id-dict-value"),
+        pytest.param({}, id="category_id-set-value"),
+
     ]
 )
 async def test_patch_product_category_id_invalid_types(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        category_id: Any,
+        category_id_value: Any,
 ):
     payload = {
-        "category_id": category_id
+        "category_id": category_id_value
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -651,6 +666,30 @@ async def test_patch_product_category_id_invalid_types(
         response=response,
         expected_status_code=422,
         message_error="Input should be a valid integer",
+    )
+
+
+@pytest.mark.update_product
+@pytest.mark.negative
+async def test_patch_product_category_id_none(
+        admin_client: AsyncClient,
+        product: ProductModel,
+        api_path,
+):
+    payload = {
+        "category_id": None
+    }
+    response = await admin_client.patch(
+        url=api_path(
+            ROUTE_NAME,
+            product_id=product.id
+        ),
+        json=payload
+    )
+    assert_validation_error_detail(
+        response=response,
+        expected_status_code=422,
+        message_error='Value error, "category_id" cannot be null',
     )
 
 
@@ -666,7 +705,7 @@ async def test_patch_product_category_id_incorrect_value(
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -681,23 +720,24 @@ async def test_patch_product_category_id_incorrect_value(
 @pytest.mark.update_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "category_id", [
-        0,
-        -1
+    "category_id_value",
+    [
+        pytest.param(0, id="category_id-zero-value"),
+        pytest.param(-1, id="category_id-negative-value"),
     ]
 )
 async def test_patch_product_category_id_under_min_value(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        category_id: int,
+        category_id_value: int,
 ):
     payload = {
-        "category_id": category_id
+        "category_id": category_id_value
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -712,22 +752,23 @@ async def test_patch_product_category_id_under_min_value(
 """ Test Field price """
 @pytest.mark.update_product
 @pytest.mark.parametrize(
-    "price", [
-        "1200.37",
-        1200.37,
-        "1200",
-        "1"
-        "0.1"
+    "price_value",
+    [
+        pytest.param("1200.37", id="price-str-float-value"),
+        pytest.param(1200.37, id="price-float-value"),
+        pytest.param("1200", id="price-str-numeric-value"),
+        pytest.param("1", id="price-str-int-min"),
+        pytest.param("0.01", id="price-str-decimal-min"),
     ]
 )
 async def test_patch_product_price_success(
         admin_client: AsyncClient,
-        product,
+        product: ProductModel,
         api_path,
-        price: str | float | Decimal,
+        price_value: str | float | Decimal,
 ):
     payload = {
-        "price": price
+        "price": price_value
     }
     parsed = await patch_product_and_parse(
         client=admin_client,
@@ -741,23 +782,24 @@ async def test_patch_product_price_success(
 @pytest.mark.update_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "price", [
-        0,
-        -1
+    "price_value",
+    [
+        pytest.param(0, id="price-zero-value"),
+        pytest.param(-1, id="price-negative-value"),
     ]
 )
 async def test_patch_product_price_under_min_value(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        price: int,
+        price_value: int,
 ):
     payload = {
-        "price": price
+        "price": price_value
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -772,25 +814,26 @@ async def test_patch_product_price_under_min_value(
 @pytest.mark.update_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "field_value", [
-        "invalid-price",
-        "!@#$",
-        "  ",
-        "",
+    "price_value",
+    [
+        pytest.param("invalid-price", id="price-invalid-value"),
+        pytest.param("!@#$$", id="price-special-chars-value"),
+        pytest.param("  ", id="price-whitespace-value"),
+        pytest.param("", id="price-str-empty-value"),
     ]
 )
 async def test_patch_product_price_invalid_string_types(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        field_value: str,
+        price_value: str,
 ):
     payload = {
-        "price": field_value
+        "price": price_value
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -805,24 +848,25 @@ async def test_patch_product_price_invalid_string_types(
 @pytest.mark.update_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "field_value", [
-        [],
-        {},
-        True,
+    "price_value",
+    [
+        pytest.param([], id="price-list-value"),
+        pytest.param({}, id="price-dict-value"),
+        pytest.param(True, id="price-bool-value"),
     ]
 )
 async def test_patch_product_price_invalid_any_types(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        field_value: Any,
+        price_value: Any,
 ):
     payload = {
-        "price": field_value
+        "price": price_value
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -856,30 +900,31 @@ async def test_patch_product_stock_success(
 @pytest.mark.update_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "stock", [
-        "invalid-price",
-        "!@#$",
-        "  ",
-        "",
-        "20",
-        12.6,
-        [],
-        {},
-        True,
+    "stock_value",
+    [
+        pytest.param("invalid-stock", id="stock-invalid-value"),
+        pytest.param("!@#$$", id="stock-str-value"),
+        pytest.param("   ", id="stock-whitespace-value"),
+        pytest.param("", id="stock-str-empty-value"),
+        pytest.param("123", id="stock-str-numeric-value"),
+        pytest.param(12.3, id="stock-float-value"),
+        pytest.param([], id="stock-dict-value"),
+        pytest.param({}, id="stock-set-value"),
+        pytest.param(True, id="stock-bool-value"),
     ]
 )
 async def test_patch_product_stock_invalid_types(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        stock: Any,
+        stock_value: Any,
 ):
     payload = {
-        "stock": stock
+        "stock": stock_value
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -893,19 +938,20 @@ async def test_patch_product_stock_invalid_types(
 
 @pytest.mark.update_product
 @pytest.mark.parametrize(
-    "stock", [
-        0,
-        1
+    "stock_value",
+    [
+        pytest.param(0, id="stock-min-value"),
+        pytest.param(1, id="stock-exceed-min-value"),
     ]
 )
 async def test_patch_product_stock_min_value(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        stock: int,
+        stock_value: int,
 ):
     payload = {
-        "stock": stock
+        "stock": stock_value
     }
     parsed = await patch_product_and_parse(
         client=admin_client,
@@ -928,7 +974,7 @@ async def test_patch_product_stock_under_min_value(
     }
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json=payload
@@ -943,9 +989,10 @@ async def test_patch_product_stock_under_min_value(
 @pytest.mark.update_product
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "product_id", [
+    "product_id_value",
+    [
         pytest.param(1.5, id="product_id-float-value"),
-        pytest.param("test!@#", id="product_id-str-alphabet-and-symbols-value"),
+        pytest.param("!@#$", id="product_id-str-alphabet-and-symbols-value"),
         pytest.param("   ", id="product_id-whitespace-value"),
         pytest.param(True, id="product_id-boolean-value"),
         pytest.param(None, id="product_id-None-value"),
@@ -957,12 +1004,12 @@ async def test_update_product_invalid_types_product_id(
         admin_client: AsyncClient,
         product: ProductModel,
         api_path,
-        product_id: Any,
+        product_id_value: Any,
 ):
     response = await admin_client.patch(
         url=api_path(
-            "admin_patch_product_item",
-            product_id=product_id
+            ROUTE_NAME,
+            product_id=product_id_value
         ),
         json={
             "name": "Test Update Product",
@@ -1002,7 +1049,7 @@ async def test_update_product_unauthorized(
 ):
     response = await client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json={
@@ -1027,7 +1074,7 @@ async def test_update_product_invalid_token(
 
     response = await client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json={
@@ -1055,7 +1102,7 @@ async def test_update_product_user_token(
 
     response = await auth_client.patch(
         url=api_path(
-            "admin_patch_product_item",
+            ROUTE_NAME,
             product_id=product.id
         ),
         json={
