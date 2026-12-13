@@ -116,6 +116,23 @@ async def test_delete_category_id_invalid_types(
     )
 
 
+@pytest.mark.delete_category
+@pytest.mark.negative
+async def test_delete_category_without_cat_id(
+        admin_client: AsyncClient,
+        category: CategoryModel,
+        api_path,
+):
+    msg = 'No route exists for name "admin_delete_category" and params "".'
+    with pytest.raises(
+            NoMatchFound,
+            match=re.escape(msg)
+    ):
+        await admin_client.delete(
+            url=api_path(ROUTE_NAME)
+        )
+
+
 """ Authorization Test """
 @pytest.mark.delete_category
 @pytest.mark.negative
