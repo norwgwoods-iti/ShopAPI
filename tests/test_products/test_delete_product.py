@@ -117,6 +117,23 @@ async def test_delete_product_id_invalid_types(
     )
 
 
+@pytest.mark.delete_product
+@pytest.mark.negative
+async def test_delete_product_without_id(
+        admin_client: AsyncClient,
+        product: ProductModel,
+        api_path,
+):
+    msg = 'No route exists for name "admin_delete_product" and params "".'
+    with pytest.raises(
+        NoMatchFound,
+        match=re.escape(msg),
+    ):
+        await admin_client.delete(
+            url=api_path(ROUTE_NAME)
+        )
+
+
 """ Authorization Test """
 @pytest.mark.delete_product
 @pytest.mark.negative
