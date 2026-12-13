@@ -17,11 +17,12 @@ from shopapi.db.session import get_session
 from shopapi.main import app as fastapi_app
 from shopapi.models import CategoryModel, ProductModel, UserModel, CartModel
 from shopapi.models.enums import UserRole
-from tests.utils.payloads import make_cart_payload, make_product_payload, make_update_product_payload, make_category_payload
+from tests.utils.payloads import make_cart_payload, make_product_payload, make_update_product_payload, \
+    make_category_payload, \
+    make_update_category_payload, make_update_cart_item_payload
 from tests.helpers.categories import create_category, create_list_categories
 from tests.helpers.products import create_product, create_products
-
-
+from tests.helpers.auth import create_user, make_random_credentials
 
 """ SelectorEventLoop для Windows """
 def pytest_asyncio_loop_factories(
@@ -122,48 +123,39 @@ def api_path(app):
 """ Create user and GET token """
 @pytest.fixture
 def user_credentials():
-    return {
-        "email": f"test-{uuid4().hex[:8]}@example.ru",
-        "password": "!TestPassword123",
-    }
+    return make_random_credentials()
 
 
 @pytest.fixture
 def admin_credentials():
-    return {
-        "email": f"test-admin-{uuid4().hex[:8]}@example.ru",
-        "password": "!AdminPassword123",
-    }
+    return make_random_credentials(
+        password="!AdminPassword123",
+    )
 
 
 @pytest_asyncio.fixture
 async def user(
         db_session: AsyncSession,
         user_credentials: dict[str, str],
-):
-    user = UserModel(
+) -> UserModel:
+    return await create_user(
+        db_session=db_session,
         email=user_credentials["email"],
-        password_hash=hash_password(user_credentials["password"]),
-        role=UserRole.USER
+        password=user_credentials["password"],
     )
-    db_session.add(user)
-    await db_session.commit()
-    return user
 
 
 @pytest_asyncio.fixture
 async def admin(
         db_session: AsyncSession,
         admin_credentials: dict[str, str]
-):
-    admin = UserModel(
+) -> UserModel:
+    return await create_user(
+        db_session=db_session,
         email=admin_credentials["email"],
-        password_hash=hash_password(admin_credentials["password"]),
+        password=admin_credentials["password"],
         role=UserRole.ADMIN
     )
-    db_session.add(admin)
-    await db_session.commit()
-    return admin
 
 
 """ Create user and GET token """
