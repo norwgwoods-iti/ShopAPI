@@ -1,7 +1,6 @@
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
-
+from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
 CategoryName = Annotated[
     str, StringConstraints(
@@ -35,3 +34,15 @@ class CategoryCreateSchema(BaseModel):
 class CategoryUpdateSchema(BaseModel):
     name: CategoryName | None = None
     slug: CategorySlug | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def validate_null_fields(cls, data):
+        if not isinstance(data, dict):
+            return data
+
+        for field, value in data.items():
+            if value is None:
+                raise ValueError(f'"{field}" cannot be null')
+
+        return data
