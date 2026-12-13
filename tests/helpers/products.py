@@ -81,9 +81,11 @@ async def get_list_product_parsed(
         *,
         schema: type[BaseModel] = ProductListResponseSchema,
         status_code: int = 200,
+        params: dict[str, Any] | None = None,
 ):
     response = await client.get(
         url=api_path("get_products_list"),
+        params=params,
     )
     parsed = parse_response_schema(
         response=response,
@@ -102,7 +104,10 @@ async def get_product_parsed(
         status_code: int = 200,
 ):
     response = await client.get(
-        url=api_path("get_product_item", product_id=product_id),
+        url=api_path(
+            "get_product_item",
+            product_id=product_id
+        ),
     )
     parsed = parse_response_schema(
         response=response,
@@ -146,7 +151,10 @@ async def patch_product_and_parse(
         for k, v in payload.items()
     }
     response = await client.patch(
-        url=api_path("admin_patch_product_item", product_id=product_id),
+        url=api_path(
+            "admin_patch_product_item",
+            product_id=product_id
+        ),
         json=json_payload
     )
     return parse_response_schema(

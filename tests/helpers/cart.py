@@ -15,7 +15,7 @@ async def get_cart_parsed(
         status_code: int = 200
 ):
     response = await client.get(
-        url=(api_path("get_cart"))
+        url=api_path("get_cart")
     )
     parsed = parse_response_schema(
         response=response,
