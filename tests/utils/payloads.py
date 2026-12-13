@@ -1,8 +1,7 @@
 from decimal import Decimal
 
 
-
-
+""" Categories Payloads """
 def make_category_payload(
         *,
         name: str = "Test Category",
@@ -25,6 +24,7 @@ def make_update_category_payload(
     }
 
 
+""" Cart Payloads """
 def make_cart_payload(
         *,
         product_id: int,
@@ -44,6 +44,7 @@ def make_update_cart_item_payload(
     }
 
 
+""" Product Payloads """
 def make_product_payload(
         *,
         name: str = "Test product",
