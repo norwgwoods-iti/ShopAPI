@@ -39,3 +39,22 @@ async def create_list_categories(
         categories.append(category)
 
     return categories
+
+
+async def get_category_parsed(
+        client: AsyncClient,
+        api_path,
+        *,
+        category_id: int = 1,
+        schema: type[BaseModel] = CategoryResponseSchema,
+        status_code: int = 200,
+):
+    response = await client.get(
+        url=api_path("get_category_by_id", category_id=category_id),
+    )
+    parsed = parse_response_schema(
+        response=response,
+        schema=schema,
+        expected_status_code=status_code
+    )
+    return parsed
