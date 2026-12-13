@@ -12,6 +12,8 @@ from tests.helpers.cart import add_product_to_cart_parsed
 from tests.helpers.db import read_db_pkey_or_none
 from tests.schemas import StrictCartListResponse
 
+ROUTE_NAME = "post_cart_item"
+
 
 @pytest.mark.post_cart
 async def test_post_cart_response_contract(
@@ -152,7 +154,7 @@ async def test_post_cart_incorrect_id(
         "product_id": product_id,
     }
     response = await admin_client.post(
-        url=api_path("post_cart_item"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_exception_error_detail(
@@ -175,7 +177,7 @@ async def test_post_cart_quantity_exceeds_stock_product(
         "quantity": 999999,
     }
     response = await admin_client.post(
-        url=api_path("post_cart_item"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_exception_error_detail(
@@ -202,7 +204,7 @@ async def test_post_cart_product_hide(
         "product_id": product.id
     }
     response = await admin_client.post(
-        url=api_path("post_cart_item"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_exception_error_detail(
@@ -217,7 +219,8 @@ async def test_post_cart_product_hide(
 @pytest.mark.post_cart
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "field_name, field_value", [
+    "field_name, field_value",
+    [
         pytest.param("product_id",1.5, id="product_id-float-value"),
         pytest.param("product_id","test!@#", id="product_id-str-alphabet-and-symbols-value"),
         pytest.param("product_id","   ", id="product_id-whitespace-value"),
@@ -250,7 +253,7 @@ async def test_post_cart_field_invalid_types(
         field_name: field_value,
     }
     response = await admin_client.post(
-        url=api_path("post_cart_item"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -263,7 +266,8 @@ async def test_post_cart_field_invalid_types(
 @pytest.mark.post_cart
 @pytest.mark.negative
 @pytest.mark.parametrize(
-    "field_name, field_value", [
+    "field_name, field_value",
+    [
         pytest.param("product_id", 0, id="product_id-zero"),
         pytest.param("product_id", -1, id="product_id-negative"),
 
@@ -284,7 +288,7 @@ async def test_post_cart_field_under_min_value(
         field_name: field_value,
     }
     response = await admin_client.post(
-        url=api_path("post_cart_item"),
+        url=api_path(ROUTE_NAME),
         json=payload
     )
     assert_validation_error_detail(
@@ -304,7 +308,7 @@ async def test_post_cart_unauthorized(
         api_path
 ):
     response = await client.post(
-        url=api_path("post_cart_item"),
+        url=api_path(ROUTE_NAME),
         json=post_cart_payload
     )
     assert_exception_error_detail(
@@ -323,7 +327,7 @@ async def test_post_cart_invalid_token(
         api_path
 ):
     response = await auth_client.post(
-        url=api_path("post_cart_item"),
+        url=api_path(ROUTE_NAME),
         headers={
             "Authorization": "invalid-token",
         },
@@ -344,7 +348,7 @@ async def test_post_cart_admin_token(
         api_path
 ):
     response = await admin_client.post(
-        url=api_path("post_cart_item"),
+        url=api_path(ROUTE_NAME),
         json=post_cart_payload,
     )
     parse_response_schema(

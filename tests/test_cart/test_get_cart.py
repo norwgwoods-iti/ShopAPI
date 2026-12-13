@@ -11,6 +11,10 @@ from tests.helpers.cart import get_cart_parsed
 from tests.helpers.auth import make_random_credentials, register_login_user_parsed
 from tests.schemas import StrictCartListResponse
 
+
+ROUTE_NAME = "get_cart"
+
+
 @pytest.mark.get_cart
 async def test_get_cart_response_contract(
         auth_client: AsyncClient,
@@ -44,38 +48,24 @@ async def test_get_cart_field_keeps_two_decimals(
 @pytest.mark.get_cart
 async def test_get_cart_success_get_response(
         auth_client: AsyncClient,
-        post_cart_payload: dict[str, Any],
+        cart_with_one_product: CartModel,
         api_path,
         product: ProductModel,
 ):
-    response_post = await auth_client.post(
-        url=(api_path("post_cart_item")),
-        json=post_cart_payload
+    parsed = await get_cart_parsed(
+        client=auth_client,
+        api_path=api_path,
     )
-    parsed_post = parse_response_schema(
-        response=response_post,
-        schema=CartListResponseSchema,
-        expected_status_code=201
-    )
-    response_get = await auth_client.get(
-        url=(api_path("get_cart"))
-    )
-    parsed_get = parse_response_schema(
-        response=response_get,
-        schema=CartListResponseSchema,
-        expected_status_code=200,
-    )
-    assert parsed_post.total_amount == parsed_get.total_amount
+    exceeds_subtotal = cart_with_one_product.quantity * product.price
+    assert exceeds_subtotal == parsed.total_amount
 
-    (item_post,) = parsed_post.items
-    (item_get,) = parsed_get.items
-
-    assert item_post.id == item_get.id
-    assert item_post.product_id == item_get.product_id
-    assert item_post.name == item_get.name
-    assert item_post.unit_price == item_get.unit_price
-    assert item_post.quantity == item_get.quantity
-    assert item_post.subtotal == item_get.subtotal
+    (item,) = parsed.items
+    assert item.id == cart_with_one_product.id
+    assert item.product_id == product.id
+    assert item.name == product.name
+    assert item.unit_price == product.price
+    assert item.quantity == cart_with_one_product.quantity
+    assert item.subtotal == exceeds_subtotal
 
 
 @pytest.mark.get_cart
@@ -192,7 +182,7 @@ async def test_get_cart_total_amount_many_products(
 
 
 @pytest.mark.get_cart
-async def test_get_cart_assert_unit_price_and_product_price(
+async def test_get_cart_assert_unit_price(
         auth_client: AsyncClient,
         product: ProductModel,
         post_cart_payload: dict[str, Any],
@@ -234,7 +224,7 @@ async def test_get_cart_isolated_between_users(
     assert len(parsed_new_user_cart.items) == 0
 
 
-""" Authorization Test1 """
+""" Authorization Test """
 @pytest.mark.get_cart
 @pytest.mark.negative
 async def test_cart_unauthorized(
@@ -243,7 +233,7 @@ async def test_cart_unauthorized(
         cart_with_one_product: CartModel,
 ):
     response = await client.get(
-        url=api_path("get_cart"),
+        url=api_path(ROUTE_NAME),
     )
     assert_exception_error_detail(
         response=response,
@@ -260,7 +250,7 @@ async def test_cart_invalid_token(
         cart_with_one_product: CartModel,
 ):
     response = await auth_client.get(
-        url=api_path("get_cart"),
+        url=api_path(ROUTE_NAME),
         headers={
             "Authorization": "invalid-token"
         }
