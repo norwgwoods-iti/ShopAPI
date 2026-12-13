@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shopapi.core.config import settings
 from shopapi.models import UserModel
-from tests.utils.parsing import assert_exception_error_detail, parse_response_schema, assert_validation_error_detail
+from tests.utils.parsing import assert_exception_error_detail, assert_validation_error_detail
 from tests.helpers.auth import register_user_parsed, register_login_user_parsed
 from tests.schemas import StrictAuthResponse, StrictTokenResponse
 
@@ -117,7 +117,7 @@ async def test_authenticate_user_invalid_password(
         api_path,
         user_credentials: dict [str, Any],
 ):
-    parsed_user_register = await register_user_parsed(
+    await register_user_parsed(
         client=client,
         api_path=api_path,
         payload=user_credentials
