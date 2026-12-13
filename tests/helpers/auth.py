@@ -15,6 +15,25 @@ def make_random_credentials():
     }
 
 
+async def create_user(
+        db_session: AsyncSession,
+        password: str = "!TestPassword123",
+        role: Literal[UserRole.USER, UserRole.ADMIN] = UserRole.USER,
+        email: EmailStr | None = None,
+) -> UserModel:
+    if email is None:
+        email = make_random_credentials()["email"]
+    user = UserModel(
+        email=email,
+        password_hash=hash_password(password),
+        role=role,
+    )
+    db_session.add(user)
+    await db_session.commit()
+    await db_session.refresh(user)
+    return user
+
+
 async def register_user_parsed(
         client: AsyncClient,
         api_path,
