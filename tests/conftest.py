@@ -260,6 +260,11 @@ def post_category_payload():
 
 
 @pytest.fixture
+def update_category_payload():
+    return make_update_category_payload()
+
+
+@pytest.fixture
 def update_product_payload(category: CategoryModel):
     return make_update_product_payload(
         category_id=category.id
