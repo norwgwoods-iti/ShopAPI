@@ -155,6 +155,23 @@ async def test_update_status_invalid_types_product_id(
     )
 
 
+@pytest.mark.update_product
+@pytest.mark.negative
+async def test_patch_product_without_id(
+        admin_client: AsyncClient,
+        product: ProductModel,
+        api_path,
+):
+    msg = 'No route exists for name "admin_patch_product_item_status" and params "".'
+    with pytest.raises(
+        NoMatchFound,
+        match=re.escape(msg)
+    ):
+        await admin_client.patch(
+            url=api_path(ROUTE_NAME)
+        )
+
+
 """ Authorization Test """
 @pytest.mark.update_product_status
 @pytest.mark.negative
