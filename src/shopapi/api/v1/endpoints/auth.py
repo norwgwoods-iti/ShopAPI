@@ -74,7 +74,11 @@ async def auth_login(
                 "message": "Incorrect username or password",
             }
         )
-    access_token = create_access_token(data={"sub" : user.email})
+    access_token = create_access_token(
+        data={
+            "sub" : user.email
+        }
+    )
 
     return {
         "access_token": access_token,

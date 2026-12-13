@@ -78,8 +78,8 @@ async def create_category(
 )
 async def update_category(
         session: SessionDep,
-        category_id: int,
         form_data: CategoryUpdateSchema,
+        category_id: int = Path(ge=1),
 ):
     category = await session.get(CategoryModel, category_id)
     if not category:
@@ -89,7 +89,6 @@ async def update_category(
                 "message": f"Category with id='{category_id}' not found"
             }
         )
-
     update_data = form_data.model_dump(exclude_unset=True)
 
     if not update_data:

@@ -113,7 +113,7 @@ class CategoryFilterParams(BaseModel):
         max_length=100
     )
     sort_by: Literal["name", "slug"] = "name"
-    order: Literal["asc", "desc"] = "asc"
+    order: Literal["desc", "asc"] = "desc"
 
 CategoryFilterDep = Annotated[CategoryFilterParams, Depends()]
 
